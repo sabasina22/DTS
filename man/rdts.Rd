@@ -9,21 +9,22 @@ rdts(n, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie", c = 1, zt = FALSE)
 \arguments{
 \item{n}{Number of observations.}
 
-\item{alpha}{Index of stability; Number in (0,1)}
+\item{alpha}{Index of stability; a number in (0, 1).}
 
-\item{eta}{A parameter, eta>0.}
+\item{eta}{A positive parameter.}
 
-\item{tp}{A vector of tempering parameters.}
+\item{tp}{Vector of tempering parameters.}
 
-\item{tf}{Tempering function. It can be one of the "discrete-stable", "discrete-truncated-stable",
-"discrete-pRDTS", "poisson-tweedie", "exp-tempering", "beta-prime-tempering", "Pareto-tempering".}
+\item{tf}{Tempering function: "discrete-stable", "discrete-truncated-stable",
+"discrete-pRDTS", "poisson-tweedie", "exp-tempering",
+"beta-prime-tempering", or "Pareto-tempering".}
 
-\item{c}{The essential supremum of the tempering function.}
+\item{c}{Essential supremum of the tempering function.}
 
-\item{zt}{Logical. If True it calculates zero-truncated probabilities.}
+\item{zt}{Logical; if TRUE, calculate zero-truncated probabilities.}
 }
 \value{
-A vector of observations from a DTS distributions.
+A vector of observations from a discrete tempered stable distribution.
 }
 \description{
 Simulation from a discrete tempered stable distribution.
@@ -33,5 +34,6 @@ n <- 10
 rdts(n, 0.5, 1)
 }
 \references{
-M. Grabchak. Discrete tempered stable distributions. Methodology and Computing in Applied Probability, 24(3):1877-1890, 2021.
+M. Grabchak. Discrete tempered stable distributions.
+  Methodology and Computing in Applied Probability, 24(3):1877-1890, 2021.
 }
