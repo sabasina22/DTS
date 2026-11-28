@@ -1,6 +1,6 @@
 Package: DTS
 Title: Discrete Tempered Stable Distributions
-Version: 0.1.1
+Version: 0.1.2
 Authors@R: 
     person("Sina", "Saba", , "sabasina22@gmail.com", role = c("aut", "cre", "cph"))
 Description: Methods for evaluating the probability mass function, cumulative distribution function, and generating random samples from discrete tempered stable distributions. For more details see Grabchak (2021) <doi:10.1007/s11009-021-09904-3>.
@@ -10,8 +10,5 @@ RoxygenNote: 7.3.3
 Imports: expint, Rcpp, stats
 LinkingTo: Rcpp
 NeedsCompilation: yes
-Packaged: 2025-05-21 16:31:30 UTC; sinasaba
 Author: Sina Saba [aut, cre, cph]
 Maintainer: Sina Saba <sabasina22@gmail.com>
-Repository: CRAN
-Date/Publication: 2025-05-26 12:50:06 UTC

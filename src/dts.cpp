@@ -223,7 +223,8 @@ NumericVector sample_f2(int n, double alpha, double a,
     const int batch = std::max(1, n - static_cast<int>(accepted.size()));
     NumericVector x(batch);
     for (int i = 0; i < batch; ++i) {
-      x[i] = R::rgamma(1.0 - alpha, a);
+      // The acceptance ratio uses rate a, and R::rgamma takes a scale.
+      x[i] = R::rgamma(1.0 - alpha, 1.0 / a);
     }
     NumericVector q = q_values(q_function, x);
     for (int i = 0; i < batch; ++i) {

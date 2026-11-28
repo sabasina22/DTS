@@ -1,0 +1,4 @@
+# Compiled C++ output from installing the package from source
+src/*.o
+src/*.so
+src/*.dll
