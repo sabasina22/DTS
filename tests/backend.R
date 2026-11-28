@@ -76,6 +76,15 @@ for (tf in names(families)) {
   )
 }
 
+set.seed(42)
+n <- 20000L
+for (a in c(0.5, 2, 5)) {
+  draws <- rdts(n, 0.5, 0.8, tp = a, tf = "poisson-tweedie", zt = TRUE)
+  probabilities <- ddts(1:4, 0.5, 0.8, tp = a, tf = "poisson-tweedie", zt = TRUE)
+  frequencies <- tabulate(draws, nbins = length(probabilities)) / n
+  stopifnot(all(abs(frequencies - probabilities) < 0.015))
+}
+
 stopifnot(
   edts(c(0.05, 0.8), c(0, 1), "discrete-stable") == 10000000,
   edts(c(0.05, 0.8), c(1, 2), "discrete-stable", zt = TRUE) == 1e11,
