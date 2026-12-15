@@ -15,9 +15,10 @@ families <- list(
   ),
   "discrete-pRDTS" = list(
     tp = c(1.2, 0.5),
-    pmf = c(0.23423406, 0.27391589, 0.20407135, 0.12725142, 0.07316449, 0.04044253),
-    cdf = c(0.23423406, 0.50814990, 0.71222130, 0.83947270, 0.91263720, 0.95307970),
-    nll = 7.692179
+    # Computed independently with 30-digit arithmetic.
+    pmf = c(0.23423401, 0.27391583, 0.20407131, 0.12725140, 0.07316448, 0.04044252),
+    cdf = c(0.23423401, 0.50814984, 0.71222115, 0.83947255, 0.91263703, 0.95307955),
+    nll = 7.692180
   ),
   "poisson-tweedie" = list(
     tp = 1,
@@ -84,6 +85,101 @@ for (a in c(0.5, 2, 5)) {
   frequencies <- tabulate(draws, nbins = length(probabilities)) / n
   stopifnot(all(abs(frequencies - probabilities) < 0.015))
 }
+
+# Beta-prime tempering with a scale: tp = c(beta, rho, scale), q(x) = q_1(scale x).
+bp <- "beta-prime-tempering"
+stopifnot(
+  identical(ddts(0:20, 0.5, 0.8, c(2, 1), bp), ddts(0:20, 0.5, 0.8, c(2, 1, 1), bp)),
+  identical(pdts(0:20, 0.5, 0.8, c(2, 1), bp), pdts(0:20, 0.5, 0.8, c(2, 1, 1), bp)),
+  identical(edts(c(0.5, 0.8, 2, 1), c(0, 1, 1, 2, 3), bp),
+            edts(c(0.5, 0.8, 2, 1, 1), c(0, 1, 1, 2, 3), bp)),
+  # scale 0.5, checked against an independent implementation of the recursion
+  isTRUE(all.equal(ddts(0:5, 0.5, 0.8, c(2, 1, 0.5), bp),
+                   c(0.16609126, 0.20481844, 0.16731133, 0.11971812, 0.08279620, 0.05757406),
+                   tolerance = 1e-7)),
+  isTRUE(all.equal(pdts(0:5, 0.5, 0.8, c(2, 1, 0.5), bp),
+                   c(0.16609126, 0.37090970, 0.53822103, 0.65793915, 0.74073536, 0.79830941),
+                   tolerance = 1e-7)),
+  isTRUE(all.equal(edts(c(0.5, 0.8, 2, 1, 0.5), c(0, 1, 1, 2, 3), bp), 8.876995,
+                   tolerance = 1e-6)),
+  inherits(try(ddts(0:3, 0.5, 0.8, c(2, 1, 0), bp), silent = TRUE), "try-error"),
+  inherits(try(rdts(3, 0.5, 0.8, c(2, 1, -1), bp), silent = TRUE), "try-error")
+)
+
+set.seed(42)
+for (scale in c(1, 0.5, 0.05)) {
+  draws <- rdts(n, 0.5, 0.8, tp = c(2, 1, scale), tf = bp)
+  probabilities <- ddts(0:4, 0.5, 0.8, tp = c(2, 1, scale), tf = bp)
+  frequencies <- tabulate(draws + 1, nbins = length(probabilities)) / n
+  stopifnot(all(abs(frequencies - probabilities) < 0.015))
+}
+
+# beta > alpha is required for beta-prime and Pareto tempering.
+for (f in list(ddts, pdts, rdts)) {
+  for (case in list(
+    list(tp = 0.3, tf = "Pareto-tempering"),
+    list(tp = 0.5, tf = "Pareto-tempering"),
+    list(tp = c(0.3, 1), tf = bp),
+    list(tp = c(0.5, 1), tf = bp),
+    list(tp = c(0.3, 1, 0.5), tf = bp)
+  )) {
+    message <- tryCatch(f(3, 0.5, 0.8, case$tp, case$tf),
+                        error = function(e) conditionMessage(e))
+    stopifnot(is.character(message), grepl("greater than alpha", message))
+  }
+  stopifnot(
+    all(is.finite(f(3, 0.5, 0.8, 0.51, "Pareto-tempering"))),
+    all(is.finite(f(3, 0.5, 0.8, c(0.51, 1), bp))),
+    # tp[1] is not beta for the other tempering functions.
+    all(is.finite(f(3, 0.5, 0.8, 0.3, "poisson-tweedie")))
+  )
+}
+
+# "discrete-pRDTS" far into the tail. The pmf must sum to 1 and have the exact
+# mean and variance of the distribution, which weight the tail heavily:
+#   mean = eta m(1) and variance = eta (m(1) + m(2)), where
+#   m(k) = int x^(k - 1 - alpha) exp(-a x^p) dx.
+prdts <- "discrete-pRDTS"
+for (case in list(
+  list(alpha = 0.5, tp = c(0.5, 1), k = 3000),
+  list(alpha = 0.1, tp = c(1.2, 0.5), k = 400),
+  list(alpha = 0.9, tp = c(1.2, 0.5), k = 400),
+  list(alpha = 0.5, tp = c(2, 0.001), k = 600),
+  list(alpha = 0.5, tp = c(2, 3), k = 400)
+)) {
+  p <- case$tp[1]
+  a <- case$tp[2]
+  m <- function(k) gamma((k - case$alpha) / p) / (p * a^((k - case$alpha) / p))
+  x <- 0:case$k
+  pmf <- ddts(x, case$alpha, 0.8, case$tp, prdts)
+  mean <- sum(x * pmf)
+  stopifnot(
+    all(is.finite(pmf)), all(pmf >= 0),
+    isTRUE(all.equal(sum(pmf), 1, tolerance = 1e-8)),
+    isTRUE(all.equal(mean, 0.8 * m(1), tolerance = 1e-8)),
+    isTRUE(all.equal(sum((x - mean)^2 * pmf), 0.8 * (m(1) + m(2)),
+                     tolerance = 1e-8))
+  )
+}
+
+# With p = 1 it is the Poisson-Tweedie distribution, which has a closed form.
+for (a in c(0.01, 1, 1000)) for (zt in c(FALSE, TRUE)) {
+  stopifnot(isTRUE(all.equal(
+    ddts(1:500, 0.5, 0.8, c(1, a), prdts, zt = zt),
+    ddts(1:500, 0.5, 0.8, a, "poisson-tweedie", zt = zt), tolerance = 1e-9
+  )))
+}
+
+# The likelihood is finite for large counts, and for tempering so strong that the
+# Levy mass is tiny. It was -Inf there, which an optimizer takes for a perfect fit.
+stopifnot(
+  is.finite(edts(c(0.5, 1, 1.2, 0.5), c(1, 90, 400), prdts)),
+  is.finite(edts(c(0.5, 1, 0.5, 1000), c(1, 1, 2, 3), prdts, zt = TRUE)),
+  is.finite(edts(c(0.5, 1, 0.01, 1000), c(1, 1, 2, 3), prdts, zt = TRUE)),
+  isTRUE(all.equal(sum(ddts(1:200, 0.5, 1, c(0.01, 1000), prdts, zt = TRUE)), 1,
+                   tolerance = 1e-8)),
+  inherits(try(ddts(0:3, 0.5, 0.8, c(1, -1), prdts), silent = TRUE), "try-error")
+)
 
 stopifnot(
   edts(c(0.05, 0.8), c(0, 1), "discrete-stable") == 10000000,

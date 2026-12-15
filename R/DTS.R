@@ -3,7 +3,11 @@
 #' @param x Vector of points.
 #' @param alpha Index of stability; a number in (0, 1).
 #' @param eta A positive parameter.
-#' @param tp Vector of tempering parameters.
+#' @param tp Vector of tempering parameters. For "beta-prime-tempering" it is
+#'   \code{c(beta, rho)} or \code{c(beta, rho, scale)}: the tempering function
+#'   is \eqn{q(x) = E[e^{-scale\, x S}]} with \eqn{S \sim} BetaPrime(rho, beta),
+#'   and scale defaults to 1. For "beta-prime-tempering" and "Pareto-tempering",
+#'   beta must be greater than alpha.
 #' @param tf Tempering function: "discrete-stable", "discrete-truncated-stable",
 #'   "discrete-pRDTS", "poisson-tweedie", "exp-tempering",
 #'   "beta-prime-tempering", or "Pareto-tempering".
@@ -22,6 +26,7 @@
 ddts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
                  zt = FALSE) {
   .dts_validate_parameters(alpha, eta, tf, zt)
+  .dts_validate_beta(alpha, tp, tf)
   dts_pmf_cpp(x, alpha, eta, tp, tf, zt, .dts_integral, expint::gammainc)
 }
 
@@ -40,6 +45,7 @@ ddts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
 pdts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
                  zt = FALSE) {
   .dts_validate_parameters(alpha, eta, tf, zt)
+  .dts_validate_beta(alpha, tp, tf)
   dts_cdf_cpp(x, alpha, eta, tp, tf, zt, .dts_integral, expint::gammainc)
 }
 
@@ -74,6 +80,7 @@ rdts <- function(n, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
     warning("eta should be a positive number")
     return(NA)
   }
+  .dts_validate_beta(alpha, tp, tf)
   dts_sample_cpp(n, alpha, eta, tp, tf, c, zt, .dts_integral,
                  expint::gammainc, .dts_q_function(tf, tp))
 }
@@ -132,23 +139,16 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
   }
 }
 
+# The closed forms contain B(rho, beta - alpha), which needs beta > alpha.
+.dts_validate_beta <- function(alpha, tp, tf) {
+  if (tf %in% c("beta-prime-tempering", "Pareto-tempering") &&
+      length(tp) > 0 && !isTRUE(tp[1] > alpha)) {
+    stop(paste0("beta, the first value of tp, must be greater than alpha for ",
+                tf))
+  }
+}
+
 .dts_integral <- function(kind, alpha, tp, index = 0L) {
-  if (kind == "prdts_lplus") {
-    q <- tp[1]
-    a <- tp[2]
-    return(stats::integrate(
-      function(y) (1 - exp(-y)) * exp(-a * y^q) * y^(-alpha - 1),
-      0, Inf
-    )$value)
-  }
-  if (kind == "prdts_coefficient") {
-    q <- tp[1]
-    a <- tp[2]
-    return(stats::integrate(
-      function(y) exp(-y - a * y^q) * y^(index - alpha - 1),
-      0, Inf
-    )$value)
-  }
   if (kind == "exponential_coefficient") {
     lambda <- tp[1]
     return(stats::integrate(
@@ -156,7 +156,35 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
       lower = lambda, upper = Inf
     )$value)
   }
+  # Beta-prime tempering with scale s != 1, where the closed forms do not
+  # apply. Both are expectations over S ~ BetaPrime(rho, beta):
+  #   beta_prime_lplus       : Gamma(1 - alpha) / alpha * E[(1 + sS)^alpha - (sS)^alpha]
+  #   beta_prime_coefficient : E[(1 + sS)^(alpha - index)]
+  if (kind == "beta_prime_lplus") {
+    mean_term <- .dts_beta_prime_mean(function(y) {
+      # (1 + y)^alpha - y^alpha, written to avoid cancellation for large y
+      ifelse(y > 1, y^alpha * expm1(alpha * log1p(1 / y)), (1 + y)^alpha - y^alpha)
+    }, tp)
+    return(gamma(1 - alpha) / alpha * mean_term)
+  }
+  if (kind == "beta_prime_coefficient") {
+    return(.dts_beta_prime_mean(function(y) exp((alpha - index) * log1p(y)), tp))
+  }
   stop("Unknown integral requested by the C++ backend")
+}
+
+# E[g(scale * S)] for S ~ BetaPrime(rho, beta), with tp = c(beta, rho, scale).
+# Integrates over T = S / (1 + S) ~ Beta(rho, beta), a finite interval.
+# abs.tol = 0: the coefficients for large index are tiny, and integrate()'s
+# default absolute tolerance would accept a poor approximation of them.
+.dts_beta_prime_mean <- function(g, tp) {
+  beta <- tp[1]
+  rho <- tp[2]
+  scale <- tp[3]
+  stats::integrate(
+    function(t) g(scale * t / (1 - t)) * stats::dbeta(t, rho, beta),
+    0, 1, rel.tol = 1e-10, abs.tol = 0
+  )$value
 }
 
 .dts_q_function <- function(tf, tp) {
@@ -168,7 +196,8 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
     "poisson-tweedie" = function(x) exp(-tp[1] * x),
     "exp-tempering" = function(x) tp[1] / (x + tp[1]),
     "beta-prime-tempering" = function(x) {
-      vapply(x, function(value) {
+      scale <- if (length(tp) > 2) tp[3] else 1
+      vapply(scale * x, function(value) {
         stats::integrate(
           function(s) exp(-value * s) * s^(tp[2] - 1) *
             (1 + s)^(-tp[1] - tp[2]),

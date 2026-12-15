@@ -1,4 +1,5 @@
 #include <Rcpp.h>
+#include <R_ext/Applic.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -16,6 +17,18 @@ double parameter(const NumericVector& tp, int index, const char* name) {
   return tp[index];
 }
 
+// Optional third parameter of "beta-prime-tempering": the tempering function
+// is q(x) = E[exp(-scale * x * S)] with S ~ BetaPrime(rho, beta). Default 1.
+double beta_prime_scale(const NumericVector& tp) {
+  if (tp.size() <= 2) {
+    return 1.0;
+  }
+  if (!R_finite(tp[2]) || tp[2] <= 0.0) {
+    stop("The beta-prime-tempering scale must be a positive number");
+  }
+  return tp[2];
+}
+
 double gamma_lower(Function gammainc, double shape, double x) {
   return as<double>(gammainc(shape, x));
 }
@@ -23,6 +36,99 @@ double gamma_lower(Function gammainc, double shape, double x) {
 double integral(Function integrate_fn, const char* kind, double alpha,
                 const NumericVector& tp, int index = 0) {
   return as<double>(integrate_fn(kind, alpha, tp, index));
+}
+
+// The "discrete-pRDTS" integrals, with q(y) = exp(-a y^p) and y = e^u:
+//   Levy mass:     int (1 - e^{-y}) q(y) y^{-alpha - 1} dy,     power = -alpha
+//   coefficient j: int e^{-y} q(y) y^{j - alpha - 1} dy,        power = j - alpha
+// On the u scale the log of the integrand is concave, so its single peak can be
+// located first. Integrating over y directly can miss a narrow peak, and
+// y^{j - alpha - 1} overflows for large j.
+struct PrdtsIntegrand {
+  double power, p, a;
+  bool levy;
+  double start, direction, peak;
+
+  double log_value(double u) const {
+    const double y = std::exp(u);
+    double log_factor = -y;
+    if (levy) {
+      log_factor = y < 1e-8 ? u - y / 2.0 : std::log(-std::expm1(-y));
+    }
+    return power * u + log_factor - a * std::exp(p * u);
+  }
+
+  double slope(double u) const {
+    const double y = std::exp(u);
+    double factor_slope = -y;
+    if (levy) {
+      factor_slope = y < 1e-8 ? 1.0 : (y > 700.0 ? 0.0 : y / std::expm1(y));
+    }
+    return power + factor_slope - a * p * std::exp(p * u);
+  }
+};
+
+// The integrand relative to its peak, at distances x from it on one side.
+void prdts_relative(double* x, int n, void* data) {
+  const PrdtsIntegrand& f = *static_cast<PrdtsIntegrand*>(data);
+  for (int i = 0; i < n; ++i) {
+    x[i] = std::exp(f.log_value(f.start + f.direction * x[i]) - f.peak);
+  }
+}
+
+// Returns the integral divided by exp(log_scale).
+double prdts_integral(double power, bool levy, const NumericVector& tp,
+                      double log_scale) {
+  PrdtsIntegrand f;
+  f.power = power;
+  f.levy = levy;
+  f.p = parameter(tp, 0, "p");
+  f.a = parameter(tp, 1, "a");
+  if (!R_finite(f.p) || !R_finite(f.a) || f.a < 0.0) {
+    stop("The discrete-pRDTS tempering parameters must be positive numbers");
+  }
+
+  double low = -1.0;
+  double high = 1.0;
+  while (f.slope(low) < 0.0) low *= 2.0;
+  while (f.slope(high) > 0.0) high *= 2.0;
+  for (int i = 0; i < 60; ++i) {
+    const double middle = (low + high) / 2.0;
+    (f.slope(middle) > 0.0 ? low : high) = middle;
+  }
+  f.start = (low + high) / 2.0;
+  f.peak = f.log_value(f.start);
+
+  double total = 0.0;
+  for (int side = 0; side < 2; ++side) {
+    f.direction = side == 0 ? -1.0 : 1.0;
+    // Integrate until the integrand is below e^{-40} of its peak. Concavity
+    // bounds what is left, and keeps the peak from being a small part of the
+    // interval.
+    const double log_cutoff = f.peak - 40.0;
+    double width = 1.0;
+    while (f.log_value(f.start + f.direction * width) > log_cutoff) {
+      width *= 2.0;
+    }
+    while (f.log_value(f.start + f.direction * width / 2.0) < log_cutoff) {
+      width /= 2.0;
+    }
+
+    double lower = 0.0, absolute = 0.0, relative = 1e-10;
+    double value, error;
+    int evaluations, status, limit = 200, work_length = 800, last;
+    std::vector<int> index(limit);
+    std::vector<double> work(work_length);
+    Rdqags(prdts_relative, &f, &lower, &width, &absolute, &relative, &value,
+           &error, &evaluations, &status, &limit, &work_length, &last,
+           index.data(), work.data());
+    // The status can report roundoff although the error is already small.
+    if (!(error <= 1e-6 * value)) {
+      stop("A discrete-pRDTS integral did not converge");
+    }
+    total += value;
+  }
+  return total * std::exp(f.peak - log_scale);
 }
 
 double levy_mass(const std::string& tf, double alpha, const NumericVector& tp,
@@ -37,7 +143,7 @@ double levy_mass(const std::string& tf, double alpha, const NumericVector& tp,
             (1.0 - std::exp(-a)) * std::pow(a, -alpha)) / alpha;
   }
   if (tf == "discrete-pRDTS") {
-    return integral(integrate_fn, "prdts_lplus", alpha, tp);
+    return prdts_integral(-alpha, true, tp, 0.0);
   }
   if (tf == "poisson-tweedie") {
     const double a = parameter(tp, 0, "a");
@@ -53,6 +159,9 @@ double levy_mass(const std::string& tf, double alpha, const NumericVector& tp,
   if (tf == "beta-prime-tempering") {
     const double beta = parameter(tp, 0, "beta");
     const double rho = parameter(tp, 1, "rho");
+    if (beta_prime_scale(tp) != 1.0) {
+      return integral(integrate_fn, "beta_prime_lplus", alpha, tp);
+    }
     return (std::tgamma(1.0 - alpha) /
             (alpha * R::beta(rho, beta))) *
       (R::beta(rho, beta - alpha) -
@@ -79,8 +188,7 @@ double coefficient(int j, const std::string& tf, double alpha,
             gamma_lower(gammainc, j - alpha, a)) / std::tgamma(j);
   }
   if (tf == "discrete-pRDTS") {
-    return integral(integrate_fn, "prdts_coefficient", alpha, tp, j) /
-      std::tgamma(j);
+    return prdts_integral(j - alpha, false, tp, std::lgamma(j));
   }
   if (tf == "poisson-tweedie") {
     const double a = parameter(tp, 0, "a");
@@ -96,6 +204,10 @@ double coefficient(int j, const std::string& tf, double alpha,
   if (tf == "beta-prime-tempering") {
     const double beta = parameter(tp, 0, "beta");
     const double rho = parameter(tp, 1, "rho");
+    if (beta_prime_scale(tp) != 1.0) {
+      return R::beta(j - alpha, alpha) / std::tgamma(alpha) *
+        integral(integrate_fn, "beta_prime_coefficient", alpha, tp, j);
+    }
     return (R::beta(j - alpha, alpha) *
             R::beta(rho, beta + j - alpha)) /
       (std::tgamma(alpha) * R::beta(rho, beta));
@@ -121,12 +233,11 @@ int maximum_index(const NumericVector& x) {
 
 NumericVector probabilities(int k, double alpha, double eta,
                             const std::string& tf, const NumericVector& tp,
-                            Function integrate_fn, Function gammainc) {
+                            bool zt, Function integrate_fn,
+                            Function gammainc) {
   NumericVector p(k + 1);
-  p[0] = std::exp(-eta * levy_mass(tf, alpha, tp, integrate_fn, gammainc));
-  if (k == 0) {
-    return p;
-  }
+  const double rate = eta * levy_mass(tf, alpha, tp, integrate_fn, gammainc);
+  p[0] = std::exp(-rate);
 
   NumericVector coeff(k);
   for (int j = 1; j <= k; ++j) {
@@ -138,6 +249,15 @@ NumericVector probabilities(int k, double alpha, double eta,
       sum += coeff[j - 1] * p[i - j];
     }
     p[i] = eta * sum / i;
+  }
+
+  if (zt) {
+    // 1 - p[0], but accurate when the rate is tiny and p[0] rounds to 1.
+    const double denominator = -std::expm1(-rate);
+    for (int i = 1; i <= k; ++i) {
+      p[i] /= denominator;
+    }
+    p[0] = 0.0;
   }
   return p;
 }
@@ -246,12 +366,44 @@ NumericVector sample_f2(int n, double alpha, double a,
   return result;
 }
 
+// Algorithm F1 for beta-prime tempering, without evaluating q. Since
+// q(scale x) = E[exp(-scale x S)] with S ~ BetaPrime(rho, beta), accepting
+// when E > scale x S (E ~ Exp(1)) and U <= (1 - e^{-x}) / (c min(x, 1))
+// accepts x with probability q(scale x) (1 - e^{-x}) / (c min(x, 1)), as F1
+// requires. The generic path would integrate numerically for each proposal.
+NumericVector sample_beta_prime(int n, double alpha, const NumericVector& tp,
+                                double c) {
+  const double beta = parameter(tp, 0, "beta");
+  const double rho = parameter(tp, 1, "rho");
+  const double scale = beta_prime_scale(tp);
+  NumericVector result(n);
+  for (int i = 0; i < n; ++i) {
+    double x;
+    while (true) {
+      x = std::pow(R::unif_rand(), 1.0 / (1.0 - alpha)) *
+        std::pow(R::unif_rand(), -1.0 / alpha);
+      if (R::unif_rand() * c * std::min(x, 1.0) > -std::expm1(-x)) {
+        continue;
+      }
+      const double s = R::rgamma(rho, 1.0) / R::rgamma(beta, 1.0);
+      if (R::exp_rand() > scale * x * s) {
+        break;
+      }
+    }
+    result[i] = x;
+  }
+  return result;
+}
+
 NumericVector sample_lambdas(int n, double alpha, double levy,
                              const std::string& tf,
                              const NumericVector& tp,
                              Function q_function, double c) {
   if (n <= 0) {
     return NumericVector(0);
+  }
+  if (tf == "beta-prime-tempering") {
+    return sample_beta_prime(n, alpha, tp, c);
   }
   if (tf == "poisson-tweedie") {
     const double a = parameter(tp, 0, "a");
@@ -272,15 +424,8 @@ NumericVector dts_pmf_cpp(NumericVector x, double alpha, double eta,
                           NumericVector tp, std::string tf, bool zt,
                           Function integrate_fn, Function gammainc) {
   const int k = maximum_index(x);
-  NumericVector p = probabilities(k, alpha, eta, tf, tp,
+  NumericVector p = probabilities(k, alpha, eta, tf, tp, zt,
                                   integrate_fn, gammainc);
-  if (zt) {
-    const double denominator = 1.0 - p[0];
-    for (int i = 1; i <= k; ++i) {
-      p[i] /= denominator;
-    }
-    p[0] = 0.0;
-  }
 
   NumericVector out(x.size());
   for (R_xlen_t i = 0; i < x.size(); ++i) {
@@ -303,15 +448,8 @@ NumericVector dts_cdf_cpp(NumericVector x, double alpha, double eta,
                           NumericVector tp, std::string tf, bool zt,
                           Function integrate_fn, Function gammainc) {
   const int k = maximum_index(x);
-  NumericVector p = probabilities(k, alpha, eta, tf, tp,
+  NumericVector p = probabilities(k, alpha, eta, tf, tp, zt,
                                   integrate_fn, gammainc);
-  if (zt) {
-    const double denominator = 1.0 - p[0];
-    for (int i = 1; i <= k; ++i) {
-      p[i] /= denominator;
-    }
-    p[0] = 0.0;
-  }
 
   for (int i = 1; i <= k; ++i) {
     p[i] += p[i - 1];
@@ -393,15 +531,8 @@ double dts_nll_cpp(NumericVector pv, NumericVector sample,
   }
 
   const int k = maximum_index(sample);
-  NumericVector p = probabilities(k, pv[0], pv[1], tf, tp,
+  NumericVector p = probabilities(k, pv[0], pv[1], tf, tp, zt,
                                   integrate_fn, gammainc);
-  if (zt) {
-    const double denominator = 1.0 - p[0];
-    for (int i = 1; i <= k; ++i) {
-      p[i] /= denominator;
-    }
-    p[0] = 0.0;
-  }
 
   double result = 0.0;
   for (R_xlen_t i = 0; i < sample.size(); ++i) {

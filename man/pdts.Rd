@@ -13,7 +13,11 @@ pdts(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie", zt = FALSE)
 
 \item{eta}{A positive parameter.}
 
-\item{tp}{Vector of tempering parameters.}
+\item{tp}{Vector of tempering parameters. For "beta-prime-tempering" it is
+\code{c(beta, rho)} or \code{c(beta, rho, scale)}: the tempering function
+is \eqn{q(x) = E[e^{-scale\, x S}]} with \eqn{S \sim} BetaPrime(rho, beta),
+and scale defaults to 1. For "beta-prime-tempering" and "Pareto-tempering",
+beta must be greater than alpha.}
 
 \item{tf}{Tempering function: "discrete-stable", "discrete-truncated-stable",
 "discrete-pRDTS", "poisson-tweedie", "exp-tempering",
