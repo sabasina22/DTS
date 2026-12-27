@@ -29,7 +29,7 @@ double beta_prime_scale(const NumericVector& tp) {
   return tp[2];
 }
 
-double gamma_lower(Function gammainc, double shape, double x) {
+double gamma_upper(Function gammainc, double shape, double x) {
   return as<double>(gammainc(shape, x));
 }
 
@@ -139,7 +139,7 @@ double levy_mass(const std::string& tf, double alpha, const NumericVector& tp,
   if (tf == "discrete-truncated-stable") {
     const double a = parameter(tp, 0, "a");
     return (std::tgamma(1.0 - alpha) -
-            gamma_lower(gammainc, 1.0 - alpha, a) -
+            gamma_upper(gammainc, 1.0 - alpha, a) -
             (1.0 - std::exp(-a)) * std::pow(a, -alpha)) / alpha;
   }
   if (tf == "discrete-pRDTS") {
@@ -153,7 +153,7 @@ double levy_mass(const std::string& tf, double alpha, const NumericVector& tp,
   if (tf == "exp-tempering") {
     const double lambda = parameter(tp, 0, "lambda");
     return std::tgamma(1.0 - alpha) * std::pow(lambda, -alpha) *
-      (std::exp(lambda) * gamma_lower(gammainc, alpha + 1.0, lambda) -
+      (std::exp(lambda) * gamma_upper(gammainc, alpha + 1.0, lambda) -
        std::tgamma(alpha + 1.0)) / alpha;
   }
   if (tf == "beta-prime-tempering") {
@@ -185,7 +185,7 @@ double coefficient(int j, const std::string& tf, double alpha,
   if (tf == "discrete-truncated-stable") {
     const double a = parameter(tp, 0, "a");
     return (std::tgamma(j - alpha) -
-            gamma_lower(gammainc, j - alpha, a)) / std::tgamma(j);
+            gamma_upper(gammainc, j - alpha, a)) / std::tgamma(j);
   }
   if (tf == "discrete-pRDTS") {
     return prdts_integral(j - alpha, false, tp, std::lgamma(j));

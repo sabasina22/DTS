@@ -7,7 +7,7 @@ ccad3b424749589faad13f3e2edb0ed9 *R/RcppExports.R
 ea8d6f1ce46126c2f2095f1fefe0f374 *man/edts.Rd
 cb499c066ffb31e030bcac343f62b78f *man/pdts.Rd
 5e22156dee47714faaeebe2088c70e82 *man/rdts.Rd
-fc3655da3ee69a6adb660454f12ffbf7 *src/dts.cpp
+efcb67a38f2e12b59060beedae8c06b4 *src/dts.cpp
 3c95785b1ed5079386b8c6bb03ab890a *src/RcppExports.cpp
 870277d8bde256e9d18d98b87fb0b13d *tests/backend.R
 228a13704882a3586bb5290d21eb43e4 *tests/consistency.R
