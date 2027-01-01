@@ -66,6 +66,17 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// zt_poisson_cpp
+NumericVector zt_poisson_cpp(NumericVector lambda);
+RcppExport SEXP _DTS_zt_poisson_cpp(SEXP lambdaSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type lambda(lambdaSEXP);
+    rcpp_result_gen = Rcpp::wrap(zt_poisson_cpp(lambda));
+    return rcpp_result_gen;
+END_RCPP
+}
 // dts_nll_cpp
 double dts_nll_cpp(NumericVector pv, NumericVector sample, std::string tf, bool zt, Function integrate_fn, Function gammainc);
 RcppExport SEXP _DTS_dts_nll_cpp(SEXP pvSEXP, SEXP sampleSEXP, SEXP tfSEXP, SEXP ztSEXP, SEXP integrate_fnSEXP, SEXP gammaincSEXP) {
@@ -87,6 +98,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_DTS_dts_pmf_cpp", (DL_FUNC) &_DTS_dts_pmf_cpp, 8},
     {"_DTS_dts_cdf_cpp", (DL_FUNC) &_DTS_dts_cdf_cpp, 8},
     {"_DTS_dts_sample_cpp", (DL_FUNC) &_DTS_dts_sample_cpp, 10},
+    {"_DTS_zt_poisson_cpp", (DL_FUNC) &_DTS_zt_poisson_cpp, 1},
     {"_DTS_dts_nll_cpp", (DL_FUNC) &_DTS_dts_nll_cpp, 6},
     {NULL, NULL, 0}
 };

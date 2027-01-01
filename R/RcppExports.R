@@ -2,17 +2,22 @@
 # Generator token: 10BE3573-1514-4C36-9D1C-5A225CD40393
 
 dts_pmf_cpp <- function(x, alpha, eta, tp, tf, zt, integrate_fn, gammainc) {
-    .Call('_DTS_dts_pmf_cpp', PACKAGE = 'DTS', x, alpha, eta, tp, tf, zt, integrate_fn, gammainc)
+    .Call(`_DTS_dts_pmf_cpp`, x, alpha, eta, tp, tf, zt, integrate_fn, gammainc)
 }
 
 dts_cdf_cpp <- function(x, alpha, eta, tp, tf, zt, integrate_fn, gammainc) {
-    .Call('_DTS_dts_cdf_cpp', PACKAGE = 'DTS', x, alpha, eta, tp, tf, zt, integrate_fn, gammainc)
+    .Call(`_DTS_dts_cdf_cpp`, x, alpha, eta, tp, tf, zt, integrate_fn, gammainc)
 }
 
 dts_sample_cpp <- function(n, alpha, eta, tp, tf, c, zt, integrate_fn, gammainc, q_function) {
-    .Call('_DTS_dts_sample_cpp', PACKAGE = 'DTS', n, alpha, eta, tp, tf, c, zt, integrate_fn, gammainc, q_function)
+    .Call(`_DTS_dts_sample_cpp`, n, alpha, eta, tp, tf, c, zt, integrate_fn, gammainc, q_function)
+}
+
+zt_poisson_cpp <- function(lambda) {
+    .Call(`_DTS_zt_poisson_cpp`, lambda)
 }
 
 dts_nll_cpp <- function(pv, sample, tf, zt, integrate_fn, gammainc) {
-    .Call('_DTS_dts_nll_cpp', PACKAGE = 'DTS', pv, sample, tf, zt, integrate_fn, gammainc)
+    .Call(`_DTS_dts_nll_cpp`, pv, sample, tf, zt, integrate_fn, gammainc)
 }
+

@@ -262,8 +262,11 @@ NumericVector probabilities(int k, double alpha, double eta,
   return p;
 }
 
+// One draw from the zero-truncated Poisson distribution. Inversion takes few
+// steps when lambda is small, where rejecting zeros would take many tries.
+// Timings of the two methods cross near lambda = 1.5.
 double zt_poisson(double lambda) {
-  if (lambda < 0.1) {
+  if (lambda < 1.5) {
     const double u = R::runif(0.0, 1.0);
     double probability = lambda / std::expm1(lambda);
     double cumulative = probability;
@@ -499,6 +502,16 @@ NumericVector dts_sample_cpp(int n, double alpha, double eta,
     for (int j = 0; j < count; ++j) {
       out[i] += jumps[offset++];
     }
+  }
+  return out;
+}
+
+// Internal: one zero-truncated Poisson draw for each lambda, for the tests.
+// [[Rcpp::export]]
+NumericVector zt_poisson_cpp(NumericVector lambda) {
+  NumericVector out(lambda.size());
+  for (R_xlen_t i = 0; i < lambda.size(); ++i) {
+    out[i] = zt_poisson(lambda[i]);
   }
   return out;
 }
