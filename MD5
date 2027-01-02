@@ -1,14 +1,14 @@
 f31a9fc7e59861a0b13d7ba13a99d31a *DESCRIPTION
 71282bd6c34dd3ce26d8de27524da760 *NAMESPACE
-d7eaed950ae9f5fd4fbfd93d648f4e8f *R/DTS.R
+0ed206a1aac7f4273917553816ef1438 *R/DTS.R
 ca4dfe12e71d0b5b2947f02f1ed5f692 *R/RcppExports.R
 56af8934568f301c2505daf7e9a69ae7 *README.md
 4bb36ed749c8c06bc0a57ff426223ad4 *man/ddts.Rd
 ea8d6f1ce46126c2f2095f1fefe0f374 *man/edts.Rd
 cb499c066ffb31e030bcac343f62b78f *man/pdts.Rd
 5e22156dee47714faaeebe2088c70e82 *man/rdts.Rd
-56ed1e8e22c7022a05353eece3d51393 *src/dts.cpp
+9ae46bdb68c2d9451cdba099e343b135 *src/dts.cpp
 61eb3099bdec69a8f3fc9928455bcc52 *src/RcppExports.cpp
 870277d8bde256e9d18d98b87fb0b13d *tests/backend.R
-a5edfc03f8a46265e34b7a8ee7368288 *tests/consistency.R
+386450d4995a1557d352cdeca1f6f5d0 *tests/consistency.R
 fec62afed4034d5c1c9437f303c1f942 *tests/zt_poisson.R

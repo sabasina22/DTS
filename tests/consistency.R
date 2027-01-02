@@ -41,9 +41,8 @@ grid <- list(
     tp = list(c(2, 1), c(5, 0.5), c(2, 1, 0.5), c(1.5, 3, 5)),
     eta = c(0.05, 1, 5), n = 20000
   ),
-  # Smaller, because every proposal needs a numerical integral.
   "Pareto-tempering" = list(
-    tp = list(1.5, 5), eta = c(0.05, 1), n = 3000
+    tp = list(1.5, 5), eta = c(0.05, 1, 5), n = 20000
   )
 )
 

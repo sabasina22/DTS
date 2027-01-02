@@ -152,9 +152,14 @@ double levy_mass(const std::string& tf, double alpha, const NumericVector& tp,
   }
   if (tf == "exp-tempering") {
     const double lambda = parameter(tp, 0, "lambda");
-    return std::tgamma(1.0 - alpha) * std::pow(lambda, -alpha) *
-      (std::exp(lambda) * gamma_upper(gammainc, alpha + 1.0, lambda) -
-       std::tgamma(alpha + 1.0)) / alpha;
+    // Gamma(1 - alpha) / alpha * E[(1 + S)^alpha - S^alpha], S ~ Exp(lambda).
+    // By parts, E[(1 + S)^alpha] = 1 + alpha / lambda * E[(1 + S)^(alpha - 1)],
+    // which avoids exp(lambda), too large to store for lambda above 709.
+    const double mean_power =
+      integral(integrate_fn, "exponential_coefficient", alpha, tp, 1);
+    return std::tgamma(1.0 - alpha) / alpha *
+      (1.0 + alpha / lambda * mean_power -
+       std::tgamma(alpha + 1.0) * std::pow(lambda, -alpha));
   }
   if (tf == "beta-prime-tempering") {
     const double beta = parameter(tp, 0, "beta");
@@ -196,9 +201,7 @@ double coefficient(int j, const std::string& tf, double alpha,
       R::beta(j - alpha, alpha) / std::tgamma(alpha);
   }
   if (tf == "exp-tempering") {
-    const double lambda = parameter(tp, 0, "lambda");
-    return std::exp(lambda) *
-      integral(integrate_fn, "exponential_coefficient", alpha, tp, j) *
+    return integral(integrate_fn, "exponential_coefficient", alpha, tp, j) *
       R::beta(j - alpha, alpha) / std::tgamma(alpha);
   }
   if (tf == "beta-prime-tempering") {
@@ -401,6 +404,11 @@ NumericVector sample_lambdas(int n, double alpha, double levy,
   }
   if (tf == "beta-prime-tempering") {
     return sample_beta_prime(n, alpha, tp, c);
+  }
+  if (tf == "Pareto-tempering") {
+    // Pareto tempering is beta-prime tempering with rho = 1.
+    return sample_beta_prime(
+      n, alpha, NumericVector::create(parameter(tp, 0, "beta"), 1.0), c);
   }
   if (tf == "poisson-tweedie") {
     const double a = parameter(tp, 0, "a");

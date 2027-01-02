@@ -150,10 +150,13 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
 
 .dts_integral <- function(kind, alpha, tp, index = 0L) {
   if (kind == "exponential_coefficient") {
+    # E[(1 + S)^(alpha - index)] for S ~ Exp(lambda). The integrand falls from 1
+    # at rate lambda + index - alpha, so y = rate * s keeps its width near 1.
     lambda <- tp[1]
-    return(stats::integrate(
-      function(t) exp(-t) * (t / lambda)^(alpha - index),
-      lower = lambda, upper = Inf
+    rate <- lambda + index - alpha
+    return(lambda / rate * stats::integrate(
+      function(y) exp(-lambda * y / rate + (alpha - index) * log1p(y / rate)),
+      lower = 0, upper = Inf, rel.tol = 1e-10, abs.tol = 0
     )$value)
   }
   # Beta-prime tempering with scale s != 1, where the closed forms do not
@@ -205,13 +208,6 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
         )$value / beta(tp[2], tp[1])
       }, numeric(1))
     },
-    "Pareto-tempering" = function(x) {
-      vapply(x, function(value) {
-        stats::integrate(
-          function(v) tp[1] * exp(-value * v) * (v + 1)^(-tp[1] - 1),
-          0.0001, Inf, rel.tol = 0.00001
-        )$value
-      }, numeric(1))
-    }
+    "Pareto-tempering" = .dts_q_function("beta-prime-tempering", c(tp[1], 1))
   )
 }
