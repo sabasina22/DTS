@@ -17,3 +17,5 @@ c607d6ef673c1e1c32f30d8efadaef30 *src/dts.cpp
 5a2bd0c2dff53dd847f45b6d1eb5cb70 *man/eztp.Rd
 2d6c52d93c552b168b4cbf494c1c0f10 *man/fit_ztp.Rd
 826252bf38a054219a0b7417e3ba7dc8 *tests/ztp.R
+d7e52953b4fd68dd13e29c278a6702f2 *inst/gof/gof.R
+6c4554ecf7ba201809b690fb877c9a2b *tests/goodness_of_fit.R
