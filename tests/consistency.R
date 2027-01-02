@@ -16,7 +16,7 @@ family_wise_error <- 1e-3
 
 # The values of eta keep a visible share of the mass on 0:max_x. eta = 0.05 also
 # gives small Poisson rates, where zero-truncated Poisson draws use
-# inversion instead of rejection.
+# shifted Poisson rejection instead of rejecting zeros.
 alphas <- c(0.1, 0.5, 0.9)
 grid <- list(
   "discrete-stable" = list(

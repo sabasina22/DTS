@@ -262,27 +262,21 @@ NumericVector probabilities(int k, double alpha, double eta,
   return p;
 }
 
-// One draw from the zero-truncated Poisson distribution. Inversion takes few
-// steps when lambda is small, where rejecting zeros would take many tries.
-// Timings of the two methods cross near lambda = 1.5.
+// One draw from the zero-truncated Poisson distribution, by one of two rejection
+// methods. Shifted Poisson rejection accepts y = 1 + Pois(lambda) with probability
+// 1 / y, so (1 - e^{-lambda}) / lambda overall. Rejecting zeros accepts with
+// probability 1 - e^{-lambda}. The two are equal at lambda = 1.
 double zt_poisson(double lambda) {
-  if (lambda < 1.5) {
-    const double u = R::runif(0.0, 1.0);
-    double probability = lambda / std::expm1(lambda);
-    double cumulative = probability;
-    int value = 1;
-    while (u > cumulative) {
-      ++value;
-      probability *= lambda / value;
-      cumulative += probability;
-    }
-    return value;
-  }
-
   double value;
-  do {
-    value = R::rpois(lambda);
-  } while (value == 0.0);
+  if (lambda < 1.0) {
+    do {
+      value = 1.0 + R::rpois(lambda);
+    } while (value > 1.0 && R::unif_rand() * value > 1.0);
+  } else {
+    do {
+      value = R::rpois(lambda);
+    } while (value == 0.0);
+  }
   return value;
 }
 

@@ -1,13 +1,13 @@
 # The zero-truncated Poisson sampler against its exact probabilities, by a
-# chi-square test for each lambda. The sampler uses inversion below lambda = 1.5
-# and rejects zeros from there on, so the grid covers both sides.
+# chi-square test for each lambda. The sampler uses shifted Poisson rejection
+# below lambda = 1 and rejects zeros from there on, so the grid covers both sides.
 
 library(DTS)
 
 n <- 200000
 min_expected <- 10
 family_wise_error <- 1e-3
-lambdas <- c(0.001, 0.01, 0.1, 0.5, 1, 1.499, 1.5, 2, 5, 20, 100)
+lambdas <- c(0.001, 0.01, 0.1, 0.5, 0.999, 1, 1.5, 2, 5, 20, 100)
 
 p_value <- function(draws, lambda) {
   expected <- length(draws) * dpois(1:400, lambda) / -expm1(-lambda)
