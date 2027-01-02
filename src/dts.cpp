@@ -434,9 +434,9 @@ NumericVector dts_pmf_cpp(NumericVector x, double alpha, double eta,
 
   NumericVector out(x.size());
   for (R_xlen_t i = 0; i < x.size(); ++i) {
-    if (!R_finite(x[i])) {
-      out[i] = 0.0;
-    } else if (x[i] < 0.0) {
+    if (ISNAN(x[i])) {
+      out[i] = x[i];  // NA stays NA, and NaN stays NaN
+    } else if (!R_finite(x[i]) || x[i] < 0.0) {
       out[i] = 0.0;
     } else if (std::floor(x[i]) != x[i]) {
       warning("non-integer x = %g", x[i]);
@@ -461,8 +461,12 @@ NumericVector dts_cdf_cpp(NumericVector x, double alpha, double eta,
   }
   NumericVector out(x.size());
   for (R_xlen_t i = 0; i < x.size(); ++i) {
-    if (!R_finite(x[i]) || x[i] < 0.0 || (zt && x[i] < 1.0)) {
+    if (ISNAN(x[i])) {
+      out[i] = x[i];
+    } else if (x[i] < 0.0 || (zt && x[i] < 1.0)) {
       out[i] = 0.0;
+    } else if (!R_finite(x[i])) {
+      out[i] = 1.0;  // x is +Inf here
     } else {
       const int index = std::min(k, static_cast<int>(x[i]));
       out[i] = p[index];

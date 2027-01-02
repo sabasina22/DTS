@@ -189,3 +189,14 @@ stopifnot(
   edts(c(0.05, 0.8, 0.04, 1), c(1, 2), "beta-prime-tempering") == 1e11,
   edts(c(0.05, 0.8, 0.04), c(1, 2), "Pareto-tempering") == 1e11
 )
+
+# Infinite and missing values, alone and next to ordinary ones
+x <- c(2, Inf, -Inf, NA, NaN)
+for (zt in c(FALSE, TRUE)) {
+  stopifnot(
+    identical(pdts(x, 0.5, 1, 1, zt = zt), c(pdts(2, 0.5, 1, 1, zt = zt), 1, 0, NA, NaN)),
+    identical(ddts(x, 0.5, 1, 1, zt = zt), c(ddts(2, 0.5, 1, 1, zt = zt), 0, 0, NA, NaN)),
+    identical(pdts(Inf, 0.5, 1, 1, zt = zt), 1),
+    identical(ddts(NA_real_, 0.5, 1, 1, zt = zt), NA_real_)
+  )
+}
