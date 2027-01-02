@@ -32,6 +32,7 @@
 ddts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
                  zt = FALSE) {
   .dts_validate_parameters(alpha, eta, tf, zt)
+  .dts_validate_tp(tp, tf)
   .dts_validate_beta(alpha, tp, tf)
   dts_pmf_cpp(x, alpha, eta, tp, tf, zt, .dts_integral, expint::gammainc)
 }
@@ -57,6 +58,7 @@ ddts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
 pdts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
                  zt = FALSE) {
   .dts_validate_parameters(alpha, eta, tf, zt)
+  .dts_validate_tp(tp, tf)
   .dts_validate_beta(alpha, tp, tf)
   dts_cdf_cpp(x, alpha, eta, tp, tf, zt, .dts_integral, expint::gammainc)
 }
@@ -98,6 +100,7 @@ rdts <- function(n, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
     warning("eta should be a positive number")
     return(NA)
   }
+  .dts_validate_tp(tp, tf)
   .dts_validate_beta(alpha, tp, tf)
   dts_sample_cpp(n, alpha, eta, tp, tf, c, zt, .dts_integral,
                  expint::gammainc, .dts_q_function(tf, tp))
@@ -114,7 +117,8 @@ rdts <- function(n, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
 #'   "beta-prime-tempering", or "Pareto-tempering".
 #' @param zt Logical; if TRUE, calculate the zero-truncated likelihood.
 #'
-#' @return A number: the negative log-likelihood.
+#' @return A number: the negative log-likelihood, or a very large value when a parameter is
+#'   outside its range, which keeps an optimizer away.
 #' @export
 #'
 #' @references M. Grabchak. Discrete tempered stable distributions.
@@ -130,6 +134,10 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
   }
   if (!is.logical(zt) || length(zt) != 1) {
     stop("zt must be a single logical value")
+  }
+  # An optimizer may try values outside the parameter space. Keep it away.
+  if (length(pv) >= 2 && isTRUE(any(pv[-1] <= 0))) {
+    return(1e11)
   }
   # dts_nll_cpp() skips the same values.
   ignored <- sum(!is.finite(smpl) | smpl < zt | smpl != floor(smpl), na.rm = TRUE)
@@ -164,6 +172,18 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
   }
   if (eta <= 0) {
     stop("eta must be a positive number")
+  }
+}
+
+.dts_validate_tp <- function(tp, tf) {
+  needed <- switch(tf, "discrete-stable" = 0, "discrete-pRDTS" = 2,
+                   "beta-prime-tempering" = 2, 1)
+  # The optional third value for beta-prime tempering is its scale.
+  used <- tp[seq_len(min(length(tp), if (tf == "beta-prime-tempering") 3 else needed))]
+  if (needed > 0 && (!is.numeric(used) || length(used) < needed ||
+                     !all(is.finite(used)) || any(used <= 0))) {
+    stop(sprintf("tp must contain %d positive %s for %s", needed,
+                 if (needed == 1) "number" else "numbers", tf))
   }
 }
 

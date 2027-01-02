@@ -8,7 +8,7 @@ library(DTS)
 source(system.file("gof", "gof.R", package = "DTS"))
 
 family_wise_error <- 1e-3
-max_x <- 150  # below 173, where the "discrete-truncated-stable" pmf becomes NaN
+max_x <- 150
 
 tempering <- list(
   "discrete-stable" = list(numeric()),
@@ -60,6 +60,14 @@ if (nrow(bad) > 0) {
 cat(tested, "goodness-of-fit tests passed for", nrow(p_values), "cases\n")
 cat("Smallest p-value of each test:\n")
 print(signif(apply(p_values, 2, min, na.rm = TRUE), 2))
+
+# Large counts: more than half of these draws are above 172, where the exact
+# probabilities were once NaN. The generating function is almost 0 here.
+set.seed(1)
+large <- gof_tests(rdts(20000, 0.5, 20, 20, "discrete-truncated-stable"),
+                   ddts(0:1000, 0.5, 20, 20, "discrete-truncated-stable"),
+                   dts_pgf(0.5, 20, 20, "discrete-truncated-stable"))
+stopifnot(large[names(large) != "generating_function"] > 1e-4)
 
 # Pareto tempering is beta-prime tempering with rho = 1, in the far tail too. The
 # sampler once used an approximation that made very large values too rare.

@@ -189,8 +189,10 @@ double coefficient(int j, const std::string& tf, double alpha,
   }
   if (tf == "discrete-truncated-stable") {
     const double a = parameter(tp, 0, "a");
-    return (std::tgamma(j - alpha) -
-            gamma_upper(gammainc, j - alpha, a)) / std::tgamma(j);
+    // Lower incomplete gamma(j - alpha, a) / Gamma(j), on the log scale: the
+    // gamma functions are too large to store for j above 171.
+    return std::exp(std::lgamma(j - alpha) - std::lgamma(j) +
+                    R::pgamma(a, j - alpha, 1.0, true, true));
   }
   if (tf == "discrete-pRDTS") {
     return prdts_integral(j - alpha, false, tp, std::lgamma(j));

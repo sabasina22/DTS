@@ -215,3 +215,33 @@ stopifnot(
   identical(suppressWarnings(edts(c(0.5, 1, 1), bad, zt = TRUE)),
             edts(c(0.5, 1, 1), 1:3, zt = TRUE))
 )
+
+# "discrete-truncated-stable" for large counts. The probabilities were NaN from 173
+# on. The mean is eta a^(1 - alpha) / (1 - alpha), and the variance adds
+# eta a^(2 - alpha) / (2 - alpha).
+dtrunc <- "discrete-truncated-stable"
+for (alpha in c(0.3, 0.5)) {
+  x <- 0:2000
+  p <- ddts(x, alpha, 20, 20, dtrunc)
+  mean_x <- 20 * 20^(1 - alpha) / (1 - alpha)
+  stopifnot(
+    all(is.finite(p)), all(p >= 0),
+    all.equal(sum(p), 1, tolerance = 1e-10),
+    all.equal(sum(x * p), mean_x, tolerance = 1e-10),
+    all.equal(sum((x - mean_x)^2 * p), mean_x + 20 * 20^(2 - alpha) / (2 - alpha),
+              tolerance = 1e-10)
+  )
+}
+stopifnot(ddts(0:400, 0.5, 1, 0.3, dtrunc) >= 0,
+          is.finite(edts(c(0.5, 20, 20), c(100, 200, 300), dtrunc)))
+
+# Tempering parameters must be present and positive.
+fails <- function(expr) inherits(try(expr, silent = TRUE), "try-error")
+stopifnot(
+  fails(ddts(0:1, 0.5, 1, -0.5)), fails(pdts(0:1, 0.5, 1, 0)),
+  fails(rdts(5, 0.5, 1, NA_real_)), fails(ddts(0:1, 0.5, 1, numeric())),
+  fails(ddts(0:1, 0.5, 1, 2, "beta-prime-tempering")),
+  fails(ddts(0:1, 0.5, 1, c(2, 1, -1), "beta-prime-tempering")),
+  is.numeric(ddts(0:1, 0.5, 1, numeric(), "discrete-stable")),
+  edts(c(0.5, -1, 1), 1:3) == 1e11, edts(c(0.5, 1, -1), 1:3) == 1e11
+)

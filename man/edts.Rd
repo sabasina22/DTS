@@ -20,7 +20,8 @@ ones, are ignored with a warning.}
 \item{zt}{Logical; if TRUE, calculate the zero-truncated likelihood.}
 }
 \value{
-A number: the negative log-likelihood.
+A number: the negative log-likelihood, or a very large value when a parameter is
+  outside its range, which keeps an optimizer away.
 }
 \description{
 Negative log-likelihood for a discrete tempered stable distribution.

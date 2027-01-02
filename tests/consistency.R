@@ -8,8 +8,7 @@
 library(DTS)
 
 # ddts() is compared value by value on 0:max_x, and everything above max_x is one
-# cell. max_x must stay below 173, where the "discrete-truncated-stable" pmf
-# becomes NaN.
+# cell.
 max_x <- 60
 min_expected <- 10
 family_wise_error <- 1e-3

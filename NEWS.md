@@ -7,6 +7,9 @@
 * `ddts()`, `pdts()` and `rdts()` now stop with a clear message when `beta` is not
   greater than `alpha` for `"beta-prime-tempering"` and `"Pareto-tempering"`.
   Before, `ddts()` returned `NaN`.
+* `ddts()`, `pdts()` and `rdts()` also stop when a tempering parameter is missing or
+  not positive. `edts()` returns a very large value when `eta` or a tempering
+  parameter is not positive, which keeps an optimizer away.
 * `edts()` now warns when it ignores values in the sample: missing, infinite,
   negative or non-whole values, and zeros when `zt = TRUE`. Before, it ignored
   some of these silently and stopped with an error for others.
@@ -26,6 +29,8 @@
 
 ## Bug fixes
 
+* `"discrete-truncated-stable"`: probabilities of values from 173 on are no longer
+  `NaN`, and very small probabilities are no longer slightly negative.
 * `"discrete-pRDTS"`: probabilities of large values (from about 70) no longer
   stop with an error, and strong tempering no longer gives wrong probabilities.
   Other values change slightly, because the integrals are more accurate.
