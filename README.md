@@ -9,7 +9,7 @@ This work is based on:
 
 > M. Grabchak (2021). Discrete Tempered Stable Distributions. *Methodology and
 > Computing in Applied Probability*, 24(3), 1877–1890.
-> [doi:10.1007/s11009-021-09904-3](https://link.springer.com/article/10.1007/s11009-021-09904-3)
+> [doi:10.1007/s11009-021-09904-3](https://doi.org/10.1007/s11009-021-09904-3)
 
 ## Installation
 
