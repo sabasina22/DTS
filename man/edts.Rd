@@ -9,7 +9,9 @@ edts(pv, smpl, tf = "poisson-tweedie", zt = FALSE)
 \arguments{
 \item{pv}{Vector of parameters.}
 
-\item{smpl}{Sample data to be used for estimation.}
+\item{smpl}{Sample data to be used for estimation: non-negative whole numbers,
+or positive ones when \code{zt = TRUE}. Other values, including missing
+ones, are ignored with a warning.}
 
 \item{tf}{Tempering function: "discrete-stable", "discrete-truncated-stable",
 "discrete-pRDTS", "poisson-tweedie", "exp-tempering",

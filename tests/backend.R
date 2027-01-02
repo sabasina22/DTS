@@ -200,3 +200,18 @@ for (zt in c(FALSE, TRUE)) {
     identical(ddts(NA_real_, 0.5, 1, 1, zt = zt), NA_real_)
   )
 }
+
+# edts() ignores values outside the support, with a warning that counts them.
+message_of <- function(expr) tryCatch({ expr; "" }, warning = conditionMessage)
+bad <- c(0, 1, 2, 3, -1, 1.5, NA, NaN, Inf, -Inf)
+stopifnot(
+  message_of(edts(c(0.5, 1, 1), c(0, 1, 2, 3))) == "",
+  message_of(edts(c(0.5, 1, 1), c(1, 2, 3), zt = TRUE)) == "",
+  message_of(edts(c(0.5, 1, 1), bad)) ==
+    "ignored 6 of 10 values in smpl that are not non-negative whole numbers",
+  message_of(edts(c(0.5, 1, 1), bad, zt = TRUE)) ==
+    "ignored 7 of 10 values in smpl that are not positive whole numbers",
+  identical(suppressWarnings(edts(c(0.5, 1, 1), bad)), edts(c(0.5, 1, 1), 0:3)),
+  identical(suppressWarnings(edts(c(0.5, 1, 1), bad, zt = TRUE)),
+            edts(c(0.5, 1, 1), 1:3, zt = TRUE))
+)

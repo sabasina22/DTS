@@ -106,7 +106,9 @@ rdts <- function(n, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
 #' Negative log-likelihood for a discrete tempered stable distribution.
 #'
 #' @param pv Vector of parameters.
-#' @param smpl Sample data to be used for estimation.
+#' @param smpl Sample data to be used for estimation: non-negative whole numbers,
+#'   or positive ones when \code{zt = TRUE}. Other values, including missing
+#'   ones, are ignored with a warning.
 #' @param tf Tempering function: "discrete-stable", "discrete-truncated-stable",
 #'   "discrete-pRDTS", "poisson-tweedie", "exp-tempering",
 #'   "beta-prime-tempering", or "Pareto-tempering".
@@ -128,6 +130,14 @@ edts <- function(pv, smpl, tf = "poisson-tweedie", zt = FALSE) {
   }
   if (!is.logical(zt) || length(zt) != 1) {
     stop("zt must be a single logical value")
+  }
+  # dts_nll_cpp() skips the same values.
+  ignored <- sum(!is.finite(smpl) | smpl < zt | smpl != floor(smpl), na.rm = TRUE)
+  if (ignored > 0) {
+    warning(sprintf(
+      "ignored %d of %d values in smpl that are not %s whole numbers",
+      ignored, length(smpl), if (zt) "positive" else "non-negative"
+    ))
   }
   dts_nll_cpp(pv, smpl, tf, zt, .dts_integral, expint::gammainc)
 }

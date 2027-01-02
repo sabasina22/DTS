@@ -7,6 +7,9 @@
 * `ddts()`, `pdts()` and `rdts()` now stop with a clear message when `beta` is not
   greater than `alpha` for `"beta-prime-tempering"` and `"Pareto-tempering"`.
   Before, `ddts()` returned `NaN`.
+* `edts()` now warns when it ignores values in the sample: missing, infinite,
+  negative or non-whole values, and zeros when `zt = TRUE`. Before, it ignored
+  some of these silently and stopped with an error for others.
 
 ## New features
 
@@ -32,6 +35,8 @@
 * `ddts()` with `zt = TRUE` no longer returns `Inf` when `eta` is extremely small.
 * `ddts()` and `pdts()` accept infinite and missing values instead of stopping with
   an error. Missing values give `NA`, and `pdts(Inf, ...)` is 1.
+* `edts()` with `zt = TRUE` no longer counts ignored values in the zero-truncation
+  term, which made the result too small.
 
 ## Other improvements
 
