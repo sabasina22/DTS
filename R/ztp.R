@@ -1,23 +1,26 @@
 #' The zero-truncated Poisson distribution.
 #'
-#' Probability mass function, cumulative distribution function and random
-#' samples for a Poisson variable conditioned on being positive.
+#' Probability mass function, cumulative distribution function, quantile function
+#' and random samples for a Poisson variable conditioned on being positive.
 #'
 #' @param x Vector of points.
+#' @param p Vector of probabilities.
 #' @param lambda Positive mean of the Poisson distribution before truncation.
 #'   It is recycled, so each point or draw can have its own value.
 #' @param n Number of observations.
 #' @param log Logical; if TRUE, return log-probabilities.
-#' @param lower.tail Logical; if TRUE, return \eqn{P(K \le x)}, otherwise
-#'   \eqn{P(K > x)}.
+#' @param lower.tail Logical; if TRUE, probabilities are \eqn{P(K \le x)},
+#'   otherwise \eqn{P(K > x)}.
 #'
 #' @return \code{dztp} returns probabilities, \code{pztp} returns cumulative
-#'   probabilities and \code{rztp} returns a vector of \code{n} observations.
+#'   probabilities, \code{qztp} returns quantiles and \code{rztp} returns a
+#'   vector of \code{n} observations.
 #' @details
 #' For k = 1, 2, ..., the probabilities are
 #'   \deqn{p(k) = \frac{\lambda^k}{k! (e^\lambda - 1)}.}{p(k) = lambda^k / (k! (e^lambda - 1)).}
 #'   The mean is \eqn{\lambda / (1 - e^{-\lambda})}{lambda / (1 - e^(-lambda))},
 #'   which is larger than \eqn{\lambda}{lambda}.
+#'   The quantile of p is the smallest k with \eqn{P(K \le k) \ge p}{P(K <= k) >= p}.
 #'   See \code{vignette("dts-theory", package = "DTS")} for the theory.
 #'
 #' @seealso \code{\link{fit_ztp}} and \code{\link{eztp}} for estimation.
@@ -26,6 +29,7 @@
 #' @examples
 #' dztp(0:5, lambda = 1.5)
 #' pztp(0:5, lambda = 1.5)
+#' qztp(c(0.5, 0.95), lambda = 1.5)
 #' rztp(10, lambda = 1.5)
 #' @name ztp
 NULL
@@ -56,6 +60,51 @@ pztp <- function(x, lambda, lower.tail = TRUE) {
   }
   p[!is.na(x) & x < 1] <- if (lower.tail) 0 else 1
   p
+}
+
+#' @rdname ztp
+#' @export
+qztp <- function(p, lambda, lower.tail = TRUE) {
+  .ztp_validate_lambda(lambda)
+  n <- if (length(p) == 0) 0 else max(length(p), length(lambda))
+  p <- rep_len(as.numeric(p), n)
+  lambda <- rep_len(lambda, n)
+  outside <- !is.na(p) & (p < 0 | p > 1)
+  if (any(outside)) {
+    warning("p must be between 0 and 1: NaNs produced")
+    p[outside] <- NaN
+  }
+
+  # P(K > k) = P(Y > k) / P(Y > 0) for Y ~ Pois(lambda) and k >= 1, which is
+  # accurate for any lambda. Small lower-tail p would be lost in 1 - p.
+  positive <- -expm1(-lambda)
+  k <- stats::qpois((if (lower.tail) 1 - p else p) * positive, lambda,
+                    lower.tail = FALSE)
+  if (lower.tail) {
+    small <- which(p < 0.5 & lambda >= 1)
+    k[small] <- stats::qpois((exp(-lambda) + p * positive)[small], lambda[small])
+  }
+  k <- pmax(1, k)
+
+  # Rounding can put k one step off, so compare with pztp(). The margin lets
+  # qztp(pztp(k)) return k.
+  margin <- 4 * .Machine$double.eps
+  reached <- function(k, i) {
+    if (lower.tail) {
+      pztp(k, lambda[i]) >= p[i] * (1 - margin)
+    } else {
+      pztp(k, lambda[i], lower.tail = FALSE) <= p[i] * (1 + margin)
+    }
+  }
+  i <- which(is.finite(k) & k > 1)
+  while (length(i <- i[k[i] > 1]) && length(i <- i[reached(k[i] - 1, i)])) {
+    k[i] <- k[i] - 1
+  }
+  i <- which(is.finite(k))
+  while (length(i) && length(i <- i[!reached(k[i], i)])) {
+    k[i] <- k[i] + 1
+  }
+  k
 }
 
 #' @rdname ztp

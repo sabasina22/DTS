@@ -4,12 +4,15 @@
 \alias{ztp}
 \alias{dztp}
 \alias{pztp}
+\alias{qztp}
 \alias{rztp}
 \title{The zero-truncated Poisson distribution.}
 \usage{
 dztp(x, lambda, log = FALSE)
 
 pztp(x, lambda, lower.tail = TRUE)
+
+qztp(p, lambda, lower.tail = TRUE)
 
 rztp(n, lambda)
 }
@@ -21,29 +24,34 @@ It is recycled, so each point or draw can have its own value.}
 
 \item{log}{Logical; if TRUE, return log-probabilities.}
 
-\item{lower.tail}{Logical; if TRUE, return \eqn{P(K \le x)}, otherwise
-\eqn{P(K > x)}.}
+\item{lower.tail}{Logical; if TRUE, probabilities are \eqn{P(K \le x)},
+otherwise \eqn{P(K > x)}.}
+
+\item{p}{Vector of probabilities.}
 
 \item{n}{Number of observations.}
 }
 \value{
 \code{dztp} returns probabilities, \code{pztp} returns cumulative
-  probabilities and \code{rztp} returns a vector of \code{n} observations.
+  probabilities, \code{qztp} returns quantiles and \code{rztp} returns a
+  vector of \code{n} observations.
 }
 \description{
-Probability mass function, cumulative distribution function and random
-samples for a Poisson variable conditioned on being positive.
+Probability mass function, cumulative distribution function, quantile function
+and random samples for a Poisson variable conditioned on being positive.
 }
 \details{
 For k = 1, 2, ..., the probabilities are
   \deqn{p(k) = \frac{\lambda^k}{k! (e^\lambda - 1)}.}{p(k) = lambda^k / (k! (e^lambda - 1)).}
   The mean is \eqn{\lambda / (1 - e^{-\lambda})}{lambda / (1 - e^(-lambda))},
   which is larger than \eqn{\lambda}{lambda}.
+  The quantile of p is the smallest k with \eqn{P(K \le k) \ge p}{P(K <= k) >= p}.
   See \code{vignette("dts-theory", package = "DTS")} for the theory.
 }
 \examples{
 dztp(0:5, lambda = 1.5)
 pztp(0:5, lambda = 1.5)
+qztp(c(0.5, 0.95), lambda = 1.5)
 rztp(10, lambda = 1.5)
 }
 \references{

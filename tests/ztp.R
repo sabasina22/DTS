@@ -31,6 +31,33 @@ stopifnot(
   identical(pztp(1, c(0.5, 2)), c(pztp(1, 0.5), pztp(1, 2)))
 )
 
+# Quantiles, by the definition: the smallest k with P(K <= k) >= p
+probs <- c(0, 1e-12, 0.001, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 0.999999)
+for (lambda in c(1e-300, 1e-17, 1e-5, 0.3, 0.999, 1, 1.5, 7, 60)) {
+  cdf <- pztp(k, lambda)
+  tail <- pztp(k, lambda, lower.tail = FALSE)
+  stopifnot(
+    identical(qztp(probs, lambda), vapply(probs, function(p) k[cdf >= p][1] + 0, 0)),
+    identical(qztp(probs[-1], lambda, lower.tail = FALSE),
+              vapply(probs[-1], function(p) k[tail <= p][1] + 0, 0))
+  )
+  # Inverse of pztp() wherever neighbouring values can be told apart. Where the
+  # probability rounds to 1, the quantile is Inf.
+  distinct <- which(diff(c(0, cdf)) > 1e-13 & cdf < 1)
+  distinct_tail <- which(tail > 1e-290 & tail < 1 - 1e-13)
+  stopifnot(
+    qztp(cdf[distinct], lambda) == distinct,
+    qztp(tail[distinct_tail], lambda, lower.tail = FALSE) == distinct_tail
+  )
+}
+stopifnot(
+  identical(qztp(c(0, 1, NA), 2), c(1, Inf, NA)),
+  identical(qztp(c(0, 1), 2, lower.tail = FALSE), c(Inf, 1)),
+  identical(qztp(0.9, c(0.5, 20)), c(qztp(0.9, 0.5), qztp(0.9, 20))),
+  length(qztp(numeric(), 1)) == 0,
+  is.nan(suppressWarnings(qztp(c(-0.1, 1.1), 0.1)))
+)
+
 # The likelihood, and the direct estimate against an optimizer
 set.seed(1)
 for (lambda in c(0.05, 1.5, 30)) {
@@ -60,7 +87,7 @@ stopifnot(all_ones[["lambda"]] == 0, is.na(all_ones[["se"]]))
 
 fails <- function(expr) inherits(try(expr, silent = TRUE), "try-error")
 stopifnot(
-  fails(dztp(1, 0)), fails(pztp(1, -1)), fails(rztp(5, NA)), fails(rztp(-1, 1)),
+  fails(dztp(1, 0)), fails(pztp(1, -1)), fails(qztp(0.5, 0)), fails(rztp(5, NA)), fails(rztp(-1, 1)),
   fails(eztp(1, c(0, 1, 2))), fails(fit_ztp(c(1, 1.5))), fails(fit_ztp(numeric())),
   fails(fit_ztp(c(1, NA))),
   length(rztp(0, 1)) == 0,

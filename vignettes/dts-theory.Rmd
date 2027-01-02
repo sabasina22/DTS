@@ -101,12 +101,22 @@ Solving $F(k) \ge u$ gives the quantile function for $0 < u < 1$:
 $$
 F^{\leftarrow}(u) = F_Y^{\leftarrow}\!\left(e^{-\lambda} + u\,(1 - e^{-\lambda})\right).
 $$
-This formula is exact, but in floating-point arithmetic its argument rounds to 1
-when $\lambda$ is extremely small, and the answer is then infinite instead of 1:
+`qztp()` computes it. For example, half the values are at most 2, and 95% are at
+most 4:
 
 ```{r}
-qztp <- function(u, lambda) qpois(exp(-lambda) - u * expm1(-lambda), lambda)
-c(qztp(0.5, 1), qztp(0.5, 1e-17))
+qztp(c(0.5, 0.95), lambda = 1.5)
+```
+
+The formula is exact, but in floating-point arithmetic its argument rounds to 1
+when $\lambda$ is extremely small, and the answer is then infinite instead of 1.
+`qztp()` avoids this by working with the upper tail,
+$P(K > k) = P(Y > k) / (1 - e^{-\lambda})$:
+
+```{r}
+lambda <- 1e-17
+c(formula = qpois(exp(-lambda) - 0.5 * expm1(-lambda), lambda),
+  qztp = qztp(0.5, lambda))
 ```
 
 ## 3.3 Generating functions

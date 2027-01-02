@@ -46,6 +46,7 @@ functions of its own:
 |---|---|
 | `dztp()` | Probability mass function |
 | `pztp()` | Cumulative distribution function |
+| `qztp()` | Quantile function |
 | `rztp()` | Random samples |
 | `eztp()` | Negative log-likelihood |
 | `fit_ztp()` | Maximum likelihood estimate of `lambda`, with its standard error |

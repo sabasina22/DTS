@@ -11,8 +11,8 @@
 ## New features
 
 * New functions for the zero-truncated Poisson distribution: `dztp()`, `pztp()`,
-  `rztp()` and `eztp()` give probabilities, cumulative probabilities, random
-  samples and the negative log-likelihood. `fit_ztp()` returns the maximum
+  `qztp()`, `rztp()` and `eztp()` give probabilities, cumulative probabilities,
+  quantiles, random samples and the negative log-likelihood. `fit_ztp()` returns the maximum
   likelihood estimate with its standard error.
 * `"beta-prime-tempering"` takes an optional third parameter, `scale`, as in
   `tp = c(beta, rho, scale)`. The default is 1, which gives the same distribution
