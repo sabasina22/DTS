@@ -508,7 +508,7 @@ NumericVector dts_sample_cpp(int n, double alpha, double eta,
   return out;
 }
 
-// Internal: one zero-truncated Poisson draw for each lambda, for the tests.
+// One zero-truncated Poisson draw for each lambda. Backs rztp().
 // [[Rcpp::export]]
 NumericVector zt_poisson_cpp(NumericVector lambda) {
   NumericVector out(lambda.size());

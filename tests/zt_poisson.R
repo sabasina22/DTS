@@ -27,7 +27,7 @@ p_value <- function(draws, lambda) {
 
 set.seed(1)
 p <- vapply(lambdas, function(lambda) {
-  draws <- DTS:::zt_poisson_cpp(rep(lambda, n))
+  draws <- rztp(n, lambda)
   stopifnot(draws >= 1, draws == floor(draws))
   p_value(draws, lambda)
 }, numeric(1))
@@ -37,4 +37,4 @@ stopifnot(all(p > family_wise_error / length(lambdas)))
 stopifnot(p_value(1 + rpois(n, 0.5), 0.5) < 1e-10)
 
 # As lambda goes to 0 the distribution becomes a point mass at 1.
-stopifnot(DTS:::zt_poisson_cpp(rep(c(1e-12, 1e-300), each = 1000)) == 1)
+stopifnot(rztp(2000, c(1e-12, 1e-300)) == 1)

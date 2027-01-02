@@ -39,6 +39,17 @@ install.packages("DTS")
 All four take `zt = TRUE` for the zero-truncated distribution, that is, the
 distribution conditional on a positive count.
 
+The zero-truncated Poisson distribution, which `rdts()` uses for its jumps, has
+functions of its own:
+
+| Function | Purpose |
+|---|---|
+| `dztp()` | Probability mass function |
+| `pztp()` | Cumulative distribution function |
+| `rztp()` | Random samples |
+| `eztp()` | Negative log-likelihood |
+| `fit_ztp()` | Maximum likelihood estimate of `lambda`, with its standard error |
+
 ## The distribution
 
 A DTS random variable is a Poisson process with rate 1 evaluated at an
