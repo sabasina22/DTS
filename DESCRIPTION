@@ -5,6 +5,8 @@ Authors@R:
     person("Sina", "Saba", , "sabasina22@gmail.com", role = c("aut", "cre", "cph"))
 Description: Methods for evaluating the probability mass function, cumulative distribution function, and generating random samples from discrete tempered stable distributions, and for working with the zero-truncated Poisson distribution. For more details see Grabchak (2021) <doi:10.1007/s11009-021-09904-3>.
 License: GPL (>= 3)
+URL: https://github.com/sabasina22/DTS
+BugReports: https://github.com/sabasina22/DTS/issues
 Encoding: UTF-8
 RoxygenNote: 7.3.3
 Imports: expint, Rcpp, stats
