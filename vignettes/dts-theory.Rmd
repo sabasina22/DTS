@@ -459,8 +459,83 @@ round(rbind(untruncated = c(mean = mean(x_all), variance = var(x_all)),
             truncated = c(mean(x), var(x))), 2)
 ```
 
+# 7. Approximate samples from positive tempered stable distributions
+
+The variable $T$ in Section 1 has a positive tempered stable (PTS) distribution.
+It is continuous, and for most tempering functions there is no known exact way to
+simulate it. Grabchak and Saba (2025) approximate it with a DTS variable on a fine
+grid. `rpts()` uses this method.
+
+Let $Y$ be the PTS variable with parameters $\alpha$, $\eta$ and $q$. Choose a
+small step $a > 0$, and let $X_a$ have the DTS distribution with
+
+- the same $\alpha$,
+- scale $a^{-\alpha}\eta$ in place of $\eta$,
+- tempering function $q(ax)$ in place of $q(x)$.
+
+These are the parameters of $Y/a$. So, given $Y$, the variable $X_a$ is Poisson
+with mean $Y/a$, and $aX_a$ has mean $Y$ and variance $aY$. The noise vanishes as
+$a \to 0$, so $aX_a \to Y$ in distribution. When the moments are finite,
+$$
+E[aX_a] = E[Y], \qquad \mathrm{Var}(aX_a) = \mathrm{Var}(Y) + a\,E[Y] .
+$$
+Under conditions given in the paper, the largest gap between the two distribution
+functions is at most of order $a^{1/(2-\alpha)}$.
+
+## Example: the Tweedie distribution
+
+With $q(x) = e^{-\theta x}$, $Y$ has a Tweedie distribution and $X_a$ is
+Poisson-Tweedie with tempering parameter $a\theta$. For $\alpha = 1/2$, $Y$ is
+inverse Gaussian with mean $\eta\sqrt{\pi/\theta}$ and shape $2\pi\eta^2$, so the
+approximation can be compared with the exact distribution:
+
+```{r}
+eta <- 1
+theta <- 2
+p_exact <- function(y) {
+  mu <- eta * sqrt(pi / theta)
+  shape <- 2 * pi * eta^2
+  pnorm(sqrt(shape / y) * (y / mu - 1)) +
+    exp(2 * shape / mu) * pnorm(-sqrt(shape / y) * (y / mu + 1))
+}
+
+# Largest gap between the distribution functions of a X_a and Y
+gap <- function(a) {
+  k <- 0:ceiling(12 / a)
+  p <- pdts(k, 0.5, eta * a^-0.5, a * theta)
+  max(abs(p - c(0, p_exact(k[-1] * a))), abs(p - p_exact((k + 1) * a)))
+}
+a <- c(0.5, 0.1, 0.05, 0.01)
+data.frame(step = a, largest_gap = round(sapply(a, gap), 4))
+```
+
+`rpts()` takes the parameters of $Y$ and does the rescaling:
+
+```{r pts-plot, fig.height = 3, fig.alt = "The empirical distribution function of a sample from rpts lies on top of the exact Tweedie distribution function."}
+set.seed(1)
+y <- rpts(5000, alpha = 0.5, eta = eta, tp = theta, step = 1e-3)
+op <- par(mar = c(4, 4, 0.5, 0.5))
+plot(ecdf(y), do.points = FALSE, col = "steelblue", lwd = 3, main = "",
+     xlab = "y", ylab = "Distribution function")
+curve(p_exact(x), from = 0.01, to = max(y), add = TRUE, lty = 2)
+legend("bottomright", c("rpts()", "Exact"), bty = "n", lwd = c(3, 1),
+       lty = c(1, 2), col = c("steelblue", "black"))
+par(op)
+```
+
+## Choosing the step
+
+The step should be much smaller than typical values of $Y$. A smaller step is more
+accurate but slower, because the number of jumps per draw grows like
+$a^{-\alpha}$. This matters most when $\alpha$ is near 1. $Y$ is never 0, so zeros
+in the sample show that the step is too large, and `rpts()` then gives a warning.
+
 # References
 
+- Grabchak, M. and Saba, S. (2025). On approximations of subordinators in $L^p$ and
+  the simulation of tempered stable distributions. *Statistics and Computing*,
+  35(3), 54.
+  [doi:10.1007/s11222-025-10586-x](https://doi.org/10.1007/s11222-025-10586-x)
 - Grabchak, M. (2021). Discrete tempered stable distributions. *Methodology and
   Computing in Applied Probability*, 24(3), 1877--1890.
   [doi:10.1007/s11009-021-09904-3](https://doi.org/10.1007/s11009-021-09904-3)

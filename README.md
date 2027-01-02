@@ -51,6 +51,10 @@ functions of its own:
 | `eztp()` | Negative log-likelihood |
 | `fit_ztp()` | Maximum likelihood estimate of `lambda`, with its standard error |
 
+`rpts()` draws approximate samples from positive tempered stable distributions,
+the continuous distributions of *T* below. It uses the method of
+[Grabchak and Saba (2025)](https://doi.org/10.1007/s11222-025-10586-x).
+
 ## The distribution
 
 A DTS random variable is a Poisson process with rate 1 evaluated at an
