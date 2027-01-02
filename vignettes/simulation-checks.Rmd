@@ -1,0 +1,162 @@
+---
+title: "Checking the random samples"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Checking the random samples}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7)
+```
+
+This article compares samples from `rdts()` and `rztp()` with the exact
+distributions, first in plots and then with statistical tests. The plotting and
+testing functions are in a file installed with the package:
+
+```{r}
+library(DTS)
+source(system.file("gof", "gof.R", package = "DTS"))
+```
+
+There is one example for each tempering function, and one for the zero-truncated
+Poisson distribution. All DTS examples use $\alpha = 0.5$ and $\eta = 1$.
+
+```{r}
+tempering <- list(
+  "discrete-stable" = numeric(),
+  "discrete-truncated-stable" = 5,
+  "discrete-pRDTS" = c(2, 0.5),
+  "poisson-tweedie" = 1,
+  "exp-tempering" = 1,
+  "beta-prime-tempering" = c(2, 1),
+  "Pareto-tempering" = 1.5
+)
+max_x <- 150
+n <- 10000
+
+set.seed(1)
+cases <- lapply(names(tempering), function(tf) {
+  tp <- tempering[[tf]]
+  list(x = rdts(n, 0.5, 1, tp, tf), p = ddts(0:max_x, 0.5, 1, tp, tf),
+       pgf = dts_pgf(0.5, 1, tp, tf))
+})
+names(cases) <- names(tempering)
+cases[["zero-truncated Poisson"]] <-
+  list(x = rztp(n, 1.5), p = dztp(0:max_x, 1.5), pgf = ztp_pgf(1.5))
+```
+
+# Observed frequencies and exact probabilities
+
+Bars show the proportion of draws equal to each value. Points show the exact
+probabilities from `ddts()` and `dztp()`.
+
+```{r pmf, echo = FALSE, fig.height = 8, fig.alt = "Eight bar charts of observed frequencies with exact probabilities as points. The points sit at the tops of the bars."}
+op <- par(mfrow = c(4, 2), mar = c(2.5, 3, 2, 0.5))
+for (name in names(cases)) plot_pmf(cases[[name]]$x, cases[[name]]$p, name)
+par(op)
+```
+
+# QQ plots
+
+## Quantiles of the counts
+
+Each point compares a sample quantile with the exact quantile. If the sample
+follows the distribution, the points lie near the diagonal. The grey segments are
+pointwise 99% limits.
+
+The axes show 1 + count on a log scale, because several of these distributions
+have very heavy tails. The plots stop where the upper limit passes `r max_x`, the
+largest value whose exact probability is computed here.
+
+```{r qq, echo = FALSE, fig.height = 10, fig.alt = "Eight QQ plots of sample quantiles against exact quantiles on log axes. The points follow the diagonal."}
+op <- par(mfrow = c(4, 2), mar = c(4, 4, 2, 0.5))
+for (name in names(cases)) plot_qq(cases[[name]]$x, cases[[name]]$p, name)
+par(op)
+```
+
+These plots are good for the tails. They say little about small counts, where
+many quantiles coincide.
+
+## Quantiles of the residuals
+
+The second kind of plot removes the steps. Each draw $x$ is replaced by a uniform
+random value between $F(x - 1)$ and $F(x)$, where $F$ is the exact distribution
+function, and then converted to a normal quantile. The results are the
+*randomized quantile residuals* of Dunn and Smyth (1996). If the sample follows
+$F$, they are exactly standard normal, so the points should follow the diagonal.
+The grey band is the pointwise 99% limits.
+
+```{r residual-qq, echo = FALSE, fig.height = 10, fig.alt = "Eight normal QQ plots of residuals. The points follow the diagonal."}
+set.seed(4)
+op <- par(mfrow = c(4, 2), mar = c(4, 4, 2, 0.5))
+for (name in names(cases)) plot_residual_qq(cases[[name]]$x, cases[[name]]$p, name)
+par(op)
+```
+
+# Statistical tests
+
+Each test looks for a different kind of error:
+
+| Test | What it compares | Sensitive to |
+|---|---|---|
+| Chi-square | Observed and expected counts of each value | Errors at single values |
+| Kolmogorov--Smirnov | Largest gap between distribution functions | Shifts |
+| Cramér--von Mises | Average squared gap between distribution functions | Small, widespread differences |
+| Tail | Number of draws in about the top 1% | Tails that are too heavy or too light |
+| Generating function | Mean of $0.5^X$ and its exact value | Errors at small values |
+| Independence | Correlation of consecutive draws | Draws that depend on each other |
+
+**Counts need care with the Kolmogorov--Smirnov and Cramér--von Mises tests**,
+which assume a continuous distribution. Applied directly to counts, their usual
+p-values are wrong, generally too large. Instead, they are applied to the uniform
+values behind the residuals above, which are continuous, so both tests are valid.
+
+**The generating function is an independent check.** It is computed by separate
+numerical integration, not from the probabilities in `ddts()`. It also works
+when the mean of $X$ is infinite, as for the discrete stable distribution.
+
+```{r}
+set.seed(2)
+p_values <- t(sapply(cases, function(case) gof_tests(case$x, case$p, case$pgf)))
+knitr::kable(p_values, digits = 3,
+             col.names = c("Chi-sq.", "K-S", "C-vM", "Tail", "Gen. fn.", "Indep."))
+```
+
+When the samples are correct, these p-values are spread evenly between 0 and 1.
+Among `r length(p_values)` of them, about `r round(0.05 * length(p_values))`
+should fall below 0.05 by chance, so one small value is not a sign of a problem.
+Here, `r sum(p_values < 0.05)` do. Small values tend to come together in a row,
+because all the tests in a row use the same sample.
+
+# What a wrong sample looks like
+
+Here the sample uses $\eta = 1.2$, but is compared with the distribution for
+$\eta = 1$:
+
+```{r wrong, fig.height = 2.8, fig.alt = "For a wrong sample, the bars miss the exact probabilities and the residuals lie above the diagonal."}
+set.seed(3)
+wrong <- rdts(n, 0.5, 1.2, 1, "poisson-tweedie")
+right <- cases[["poisson-tweedie"]]
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 0.5))
+plot_pmf(wrong, right$p, "Frequencies")
+plot_qq(wrong, right$p, "Counts")
+plot_residual_qq(wrong, right$p, "Residuals")
+par(op)
+signif(gof_tests(wrong, right$p, right$pgf), 2)
+```
+
+The frequencies and the residuals show the error clearly. The QQ plot of the
+counts barely does. The independence test does not reject, as expected: the draws have the wrong
+distribution, but they are still independent.
+
+The package's own tests, `tests/goodness_of_fit.R` and `tests/consistency.R`, run
+these checks over many more parameter values.
+
+# Reference
+
+- Dunn, P. K. and Smyth, G. K. (1996). Randomized quantile residuals. *Journal of
+  Computational and Graphical Statistics*, 5(3), 236--244.

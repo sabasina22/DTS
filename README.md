@@ -78,6 +78,15 @@ eta * q(x) * x^(-1 - alpha),   x > 0
 All tempering parameters must be positive. Pareto tempering is beta prime
 tempering with `rho = 1` and `scale = 1`.
 
+For the theory, with a detailed account of the zero-truncated Poisson
+distribution used in simulation, see the
+[theory vignette](vignettes/dts-theory.Rmd). To read it in R, install with
+`build_vignettes = TRUE` and run `vignette("dts-theory", package = "DTS")`.
+
+A second vignette, [Checking the random samples](vignettes/simulation-checks.Rmd),
+compares samples with the exact distributions, using QQ plots and statistical
+tests.
+
 ### Use `beta > alpha`
 
 For `"beta-prime-tempering"` and `"Pareto-tempering"`, choose `beta` greater than

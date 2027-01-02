@@ -9,6 +9,8 @@ Encoding: UTF-8
 RoxygenNote: 7.3.3
 Imports: expint, Rcpp, stats
 LinkingTo: Rcpp
+Suggests: knitr, rmarkdown
+VignetteBuilder: knitr
 NeedsCompilation: yes
 Author: Sina Saba [aut, cre, cph]
 Maintainer: Sina Saba <sabasina22@gmail.com>

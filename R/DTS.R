@@ -13,6 +13,12 @@
 #'   "beta-prime-tempering", or "Pareto-tempering".
 #' @param zt Logical; if TRUE, calculate zero-truncated probabilities.
 #'
+#' @details
+#' Given T, X is Poisson with mean T, where T is positive tempered stable with
+#'   Levy density \eqn{\eta q(x) x^{-1-\alpha}}{eta q(x) x^(-1-alpha)}, x > 0.
+#'   With \code{zt = TRUE}, the distribution is that of X given X > 0.
+#'   See \code{vignette("dts-theory", package = "DTS")} for the theory.
+#'
 #' @return A vector of probabilities.
 #' @useDynLib DTS, .registration = TRUE
 #' @importFrom Rcpp evalCpp
@@ -34,6 +40,12 @@ ddts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
 #'
 #' @inheritParams ddts
 #'
+#' @details
+#' Given T, X is Poisson with mean T, where T is positive tempered stable with
+#'   Levy density \eqn{\eta q(x) x^{-1-\alpha}}{eta q(x) x^(-1-alpha)}, x > 0.
+#'   With \code{zt = TRUE}, the distribution is that of X given X > 0.
+#'   See \code{vignette("dts-theory", package = "DTS")} for the theory.
+#'
 #' @return A vector of cumulative probabilities.
 #' @export
 #'
@@ -54,6 +66,12 @@ pdts <- function(x, alpha, eta, tp = c(1, 1), tf = "poisson-tweedie",
 #' @param n Number of observations.
 #' @inheritParams ddts
 #' @param c Essential supremum of the tempering function.
+#'
+#' @details
+#' X is simulated as a sum of a Poisson number of jumps. Each jump is a
+#'   zero-truncated Poisson variable with a random parameter. With
+#'   \code{zt = TRUE}, the number of jumps is zero-truncated Poisson as well.
+#'   See \code{vignette("dts-theory", package = "DTS")} for the theory.
 #'
 #' @return A vector of observations from a discrete tempered stable distribution.
 #' @export

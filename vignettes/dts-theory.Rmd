@@ -1,0 +1,460 @@
+---
+title: "Theory: DTS and zero-truncated Poisson distributions"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Theory: DTS and zero-truncated Poisson distributions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6.5,
+                      fig.height = 3.2)
+```
+
+```{r}
+library(DTS)
+```
+
+This article explains the theory behind the package. Most of it concerns the
+zero-truncated Poisson distribution, which `rdts()` uses to simulate every jump
+of a discrete tempered stable (DTS) variable. Sections 1, 2 and 5 only outline
+the DTS theory; see Grabchak (2021) for a full treatment.
+
+# 1. DTS distributions in brief
+
+Let $T$ be a positive random variable with a tempered stable distribution, whose
+Lévy density is $\eta\, q(x)\, x^{-1-\alpha}$ for $x > 0$, with
+$0 < \alpha < 1$ and $\eta > 0$. The tempering function $q$ controls the tail.
+Given $T$, let $X$ be Poisson with mean $T$. Then $X$ has a DTS distribution.
+The README lists the tempering functions in the package.
+
+# 2. Why zero-truncated Poisson variables appear
+
+$T$ is a sum of infinitely many jumps, most of them tiny. A jump of size $x$
+adds to the count $X$ only if it produces at least one Poisson event, which has
+probability $1 - e^{-x}$. The jumps that do so arrive at the finite rate
+$\eta \ell$, where
+$$
+\ell = \int_0^\infty (1 - e^{-x})\, q(x)\, x^{-1-\alpha}\, dx .
+$$
+
+Hence $X = K_1 + \dots + K_N$ with $N \sim \mathrm{Pois}(\eta \ell)$. Given its
+jump size $\lambda_i$, each $K_i$ is a Poisson count known to be at least 1: a
+**zero-truncated Poisson** variable with parameter $\lambda_i$.
+
+# 3. The zero-truncated Poisson distribution
+
+## 3.1 Definition and probabilities
+
+Let $Y \sim \mathrm{Pois}(\lambda)$ with $\lambda > 0$. The zero-truncated
+Poisson distribution, written $\mathrm{Pois}_+(\lambda)$, is the distribution of
+$Y$ given $Y \ge 1$. Since $P(Y = 0) = e^{-\lambda}$, for $k = 1, 2, \dots$
+$$
+p(k) = \frac{P(Y = k)}{P(Y \ge 1)}
+     = \frac{e^{-\lambda} \lambda^k}{k!\,(1 - e^{-\lambda})}
+     = \frac{\lambda^k}{k!\,(e^{\lambda} - 1)} .
+$$
+The probabilities sum to 1 because
+$\sum_{k \ge 1} \lambda^k / k! = e^\lambda - 1$.
+
+Here $\lambda$ is the mean of the Poisson variable *before* truncation. It is
+not the mean of $K \sim \mathrm{Pois}_+(\lambda)$.
+
+`dztp()` computes these probabilities:
+
+```{r}
+round(dztp(1:6, lambda = 1.5), 4)
+```
+
+```{r pmf-plot, echo = FALSE, fig.alt = "Bar charts comparing Poisson and zero-truncated Poisson probabilities for lambda 0.5, 1.5 and 5. The two differ most for small lambda."}
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 0.5))
+for (lambda in c(0.5, 1.5, 5)) {
+  k <- 0:10
+  barplot(rbind(dpois(k, lambda), dztp(k, lambda)), beside = TRUE,
+          names.arg = k, col = c("grey75", "steelblue"), border = NA,
+          main = bquote(lambda == .(lambda)), xlab = "k",
+          ylab = if (lambda == 0.5) "Probability" else "",
+          legend.text = if (lambda == 0.5) c("Poisson", "Zero-truncated"),
+          args.legend = list(bty = "n", x = "topright"))
+}
+par(op)
+```
+
+## 3.2 Distribution and quantile functions
+
+Let $F_Y$ be the $\mathrm{Pois}(\lambda)$ distribution function. For
+$k = 1, 2, \dots$
+$$
+F(k) = P(K \le k) = \frac{F_Y(k) - e^{-\lambda}}{1 - e^{-\lambda}} .
+$$
+`pztp()` computes $F$:
+
+```{r}
+round(pztp(1:6, lambda = 1.5), 4)
+```
+
+Solving $F(k) \ge u$ gives the quantile function for $0 < u < 1$:
+$$
+F^{\leftarrow}(u) = F_Y^{\leftarrow}\!\left(e^{-\lambda} + u\,(1 - e^{-\lambda})\right).
+$$
+This formula is exact, but in floating-point arithmetic its argument rounds to 1
+when $\lambda$ is extremely small, and the answer is then infinite instead of 1:
+
+```{r}
+qztp <- function(u, lambda) qpois(exp(-lambda) - u * expm1(-lambda), lambda)
+c(qztp(0.5, 1), qztp(0.5, 1e-17))
+```
+
+## 3.3 Generating functions
+
+For any real $s$,
+$$
+G(s) = E[s^K] = \sum_{k \ge 1} \frac{(\lambda s)^k}{k!\,(e^\lambda - 1)}
+     = \frac{e^{\lambda s} - 1}{e^{\lambda} - 1} .
+$$
+Setting $s = e^t$ gives the moment generating function
+$$
+M(t) = \frac{\exp(\lambda e^t) - 1}{e^\lambda - 1},
+$$
+which is finite for every $t$, so all moments exist.
+
+## 3.4 Mean
+
+Differentiating $G$ and setting $s = 1$,
+$$
+\mu = E[K] = \frac{\lambda e^\lambda}{e^\lambda - 1}
+    = \frac{\lambda}{1 - e^{-\lambda}}
+    = \lambda + \frac{\lambda}{e^\lambda - 1} .
+$$
+The last form shows how much truncation adds to the Poisson mean. It follows
+that $\mu > \lambda$. Also $\mu > 1$, because $K \ge 1$ and $K$ is not constant.
+
+## 3.5 Variance
+
+The $r$-th derivative of $G$ at $s = 1$ gives the factorial moments
+$$
+E[K(K-1)\cdots(K-r+1)] = \frac{\lambda^r}{1 - e^{-\lambda}} = \lambda^{r-1}\mu,
+\qquad r = 1, 2, \dots
+$$
+With $r = 2$, $E[K(K-1)] = \lambda\mu$, so
+$E[K^2] = \lambda\mu + \mu$ and
+$$
+\sigma^2 = \mathrm{Var}(K) = \lambda\mu + \mu - \mu^2 = \mu\,(1 + \lambda - \mu) .
+$$
+Substituting $\mu - \lambda = \lambda/(e^\lambda - 1)$ gives the
+variance-to-mean ratio
+$$
+\frac{\sigma^2}{\mu} = 1 - \frac{\lambda}{e^\lambda - 1} .
+$$
+Since $0 < \lambda < e^\lambda - 1$, the ratio lies strictly between 0 and 1.
+**The zero-truncated Poisson is always underdispersed**: its variance is below
+its mean. The ratio rises from 0 to the Poisson value 1 as $\lambda$ grows.
+
+```{r moments-plot, echo = FALSE, fig.alt = "Mean and variance of the zero-truncated Poisson against lambda. The mean starts at 1, the variance at 0, and both approach the line equal to lambda."}
+lambda <- seq(0.01, 6, by = 0.01)
+mu <- lambda / -expm1(-lambda)
+op <- par(mar = c(4, 4, 0.5, 0.5))
+plot(lambda, mu, type = "l", lwd = 2, col = "steelblue", ylim = c(0, 6),
+     xlab = expression(lambda), ylab = "")
+lines(lambda, mu * (1 + lambda - mu), lwd = 2, col = "darkorange")
+abline(0, 1, lty = 2, col = "grey50")
+legend("topleft", c("Mean", "Variance", "Poisson mean and variance"), bty = "n",
+       lwd = c(2, 2, 1), lty = c(1, 1, 2),
+       col = c("steelblue", "darkorange", "grey50"))
+par(op)
+```
+
+This may look surprising, since DTS distributions with a finite variance are
+overdispersed when they are not zero-truncated. The extra
+variation comes from the random jump sizes $\lambda_i$ and the random number of
+jumps, not from the zero-truncated Poisson itself.
+
+## 3.6 Higher moments
+
+The ordinary moments are the Poisson moments divided by $1 - e^{-\lambda}$,
+because the zero value contributes nothing to $E[Y^r]$ for $r \ge 1$:
+$$
+E[K^r] = \frac{1}{1 - e^{-\lambda}} \sum_{j=1}^{r} S(r, j)\, \lambda^j ,
+$$
+where $S(r, j)$ are the Stirling numbers of the second kind. Cumulants satisfy
+$\kappa_{r+1} = \lambda\, d\kappa_r / d\lambda$ (Section 3.9), which gives the
+third central moment
+$$
+E[(K - \mu)^3] = \sigma^2 (1 + \lambda - 2\mu) + \lambda\mu .
+$$
+
+The formulas agree with direct summation:
+
+```{r}
+ztp_moments <- function(lambda) {
+  mu <- lambda / -expm1(-lambda)
+  v <- mu * (1 + lambda - mu)
+  c(mean = mu, variance = v, third = v * (1 + lambda - 2 * mu) + lambda * mu)
+}
+k <- 1:200
+direct <- function(lambda) {
+  p <- dztp(k, lambda)
+  m <- sum(k * p)
+  c(mean = m, variance = sum((k - m)^2 * p), third = sum((k - m)^3 * p))
+}
+rbind(formula = ztp_moments(1.5), direct = direct(1.5))
+stopifnot(all.equal(ztp_moments(0.3), direct(0.3)),
+          all.equal(ztp_moments(1.5), direct(1.5)),
+          all.equal(ztp_moments(20), direct(20)))
+```
+
+## 3.7 Shape
+
+Consecutive probabilities satisfy
+$$
+\frac{p(k+1)}{p(k)} = \frac{\lambda}{k + 1}, \qquad k = 1, 2, \dots
+$$
+This is the Poisson recursion, started at $k = 1$ from
+$p(1) = \lambda / (e^\lambda - 1)$. The ratio decreases in $k$, so the
+distribution is log-concave and has a single peak:
+
+- if $\lambda < 2$, the probabilities decrease from $k = 1$ on;
+- if $\lambda \ge 2$ is not an integer, the mode is $\lfloor\lambda\rfloor$;
+- if $\lambda \ge 2$ is an integer, $\lambda - 1$ and $\lambda$ are both modes.
+
+The right tail is as light as the Poisson tail. Heavy tails in a DTS
+distribution come from the jump sizes.
+
+## 3.8 Small and large $\lambda$
+
+**As $\lambda \to 0$, $K$ converges to 1.** Expanding in powers of $\lambda$,
+$$
+P(K = 1) = 1 - \frac{\lambda}{2} + O(\lambda^2), \qquad
+\mu = 1 + \frac{\lambda}{2} + O(\lambda^2), \qquad
+\sigma^2 = \frac{\lambda}{2} + O(\lambda^2) .
+$$
+So a very small jump that produces an event almost always produces exactly one.
+
+**As $\lambda \to \infty$, truncation stops mattering.** The total variation
+distance between $\mathrm{Pois}_+(\lambda)$ and $\mathrm{Pois}(\lambda)$ is
+exactly the mass that was removed:
+$$
+\frac12 \left( e^{-\lambda} + \sum_{k \ge 1} \big(p(k) - P(Y = k)\big) \right)
+= \frac12 \left( e^{-\lambda} + e^{-\lambda} \right) = e^{-\lambda} .
+$$
+At $\lambda = 10$ this is already below $0.00005$.
+
+## 3.9 Exponential family
+
+Write $\theta = \log \lambda$. Then
+$$
+p(k) = \frac{1}{k!} \exp\{k\theta - A(\theta)\}, \qquad
+A(\theta) = \log\!\left(\exp(e^\theta) - 1\right),
+$$
+so $\mathrm{Pois}_+$ is a one-parameter exponential family with sufficient
+statistic $K$. Three facts follow:
+
+- The cumulants are the derivatives of $A$: $\mu = A'(\theta)$ and
+  $\sigma^2 = A''(\theta)$. Since $d/d\theta = \lambda\, d/d\lambda$, this is the
+  cumulant recursion used in Section 3.6.
+- The mean increases strictly with $\lambda$, because
+  $d\mu/d\lambda = \sigma^2/\lambda > 0$.
+- For an independent sample, the sum $S_n = K_1 + \dots + K_n$ contains all the
+  information about $\lambda$.
+
+The distribution of that sum follows from
+$E[s^{S_n}] = (e^{\lambda s} - 1)^n / (e^\lambda - 1)^n$ and the expansion
+$(e^x - 1)^n = n! \sum_{m \ge n} S(m, n)\, x^m / m!$:
+$$
+P(S_n = m) = \frac{n!\, S(m, n)}{(e^\lambda - 1)^n}\, \frac{\lambda^m}{m!},
+\qquad m = n, n+1, \dots
+$$
+Unlike Poisson variables, a sum of zero-truncated Poisson variables is not in
+the same family: it is at least $n$.
+
+## 3.10 Estimating $\lambda$
+
+For an independent sample $k_1, \dots, k_n$ with mean $\bar k$, the
+log-likelihood is, up to a constant,
+$$
+n \bar k \log \lambda - n \log(e^\lambda - 1) .
+$$
+Setting its derivative to zero gives
+$$
+\bar k = \frac{\lambda}{1 - e^{-\lambda}} ,
+$$
+so the maximum likelihood and moment estimators coincide. Because $\mu$
+increases strictly from 1 to infinity, there is exactly one solution when
+$\bar k > 1$. If every observation is 1, the likelihood keeps increasing as
+$\lambda \to 0$ and no positive maximizer exists.
+
+The solution can be written with the principal branch $W_0$ of the Lambert
+function. Put $w = \lambda - \bar k$. The equation becomes
+$w e^w = -\bar k e^{-\bar k}$, so
+$$
+\hat\lambda = \bar k + W_0\!\left(-\bar k e^{-\bar k}\right).
+$$
+The other real branch returns the false solution $\lambda = 0$.
+
+The Fisher information for one observation is $\sigma^2 / \lambda^2$, which
+gives the large-sample standard error $\hat\lambda / (\hat\sigma \sqrt n)$. In
+practice it is simple to solve the equation numerically, as `fit_ztp()` does:
+
+```{r}
+set.seed(1)
+y <- rpois(5000, 1.5)
+round(fit_ztp(y[y > 0]), 3)
+```
+
+The root lies between $\bar k - 1$ and $\bar k$, because
+$\lambda < \mu < \lambda + 1$. `eztp()` gives the negative log-likelihood, for
+use in a larger model or with an optimizer:
+
+```{r}
+round(optimize(eztp, c(0.01, 10), smpl = y[y > 0])$minimum, 3)
+```
+
+Using $\bar k$ itself as the estimate would be wrong, since it estimates $\mu$:
+
+```{r}
+round(mean(y[y > 0]), 3)
+```
+
+## 3.11 Two useful representations
+
+**First event of a Poisson process.** Run a rate-1 Poisson process on
+$[0, \lambda]$ and condition on at least one event. The first event time $T_1$
+then has density $e^{-t} / (1 - e^{-\lambda})$ on $(0, \lambda)$, and the events
+after it form an ordinary Poisson process. Therefore
+$$
+K = 1 + Z, \qquad Z \mid T_1 \sim \mathrm{Pois}(\lambda - T_1) .
+$$
+
+**Size biasing.** Weight each value $k$ of $\mathrm{Pois}_+(\lambda)$ in
+proportion to $k$. The result is
+$$
+\frac{k\, p(k)}{\mu} = \frac{e^{-\lambda} \lambda^{k-1}}{(k-1)!},
+\qquad k = 1, 2, \dots,
+$$
+which is the distribution of $1 + \mathrm{Pois}(\lambda)$. So
+$\mathrm{Pois}_+(\lambda)$ is what remains after undoing the weight: each value
+$k$ of $1 + \mathrm{Pois}(\lambda)$ is reweighted by $1/k$. Shifted Poisson
+rejection, in Section 4, does exactly that.
+
+# 4. Simulating from the zero-truncated Poisson
+
+## Inversion
+
+Draw $U \sim U(0, 1)$ and return the smallest $k$ with $F(k) \ge U$. The
+probabilities come from $p(1) = \lambda/(e^\lambda - 1)$ and the recursion in
+Section 3.7. One uniform is enough, and the average number of values visited is
+$\mu$, which is close to 1 for small $\lambda$. Starting from $p(1)$ avoids the
+rounding problem in Section 3.2.
+
+## Rejecting zeros
+
+Draw from $\mathrm{Pois}(\lambda)$ until the result is positive. A draw is
+accepted with probability $1 - e^{-\lambda}$. This works well for large
+$\lambda$, but takes about $1/\lambda$ tries when $\lambda$ is small.
+
+## Shifted Poisson rejection
+
+This method is developed in Saba (2025, Section 3.3). Rejection from a shifted
+Poisson variable is also mentioned in Grabchak (2021).
+
+1. Draw $U \sim U(0, 1)$ and, independently, $X \sim \mathrm{Pois}(\lambda)$.
+2. Set $Y = X + 1$.
+3. If $U \le 1/Y$, return $Y$. Otherwise go back to step 1.
+
+*Why it works.* Let $g(k) = e^{-\lambda}\lambda^{k-1}/(k-1)!$ be the
+probabilities of $Y$. Then
+$$
+p(k) = c\, g(k)\, \frac1k, \qquad c = \frac{\lambda}{1 - e^{-\lambda}} .
+$$
+Hence $p(k) \le c\, g(k)$, and the rejection rule accepts $Y = k$ with
+probability $p(k) / (c\, g(k)) = 1/k$. One try accepts with probability
+$$
+E\!\left[\frac1Y\right] = \sum_{k \ge 1} \frac{g(k)}{k}
+= \frac1c \sum_{k \ge 1} p(k) = \frac{1 - e^{-\lambda}}{\lambda} ,
+$$
+and the probability that a try returns $k$ is $g(k)/k = p(k)/c$. Dividing the
+two gives $p(k)$, as required.
+
+The acceptance probability tends to 1 as $\lambda \to 0$, where rejecting zeros
+fails. The two rejection methods have equal acceptance probability at
+$\lambda = 1$:
+
+```{r}
+lambda <- c(0.001, 0.1, 0.5, 1, 2, 10)
+data.frame(lambda,
+           reject_zeros = signif(-expm1(-lambda), 3),
+           shifted_poisson = signif(-expm1(-lambda) / lambda, 3))
+```
+
+A vectorized version in R:
+
+```{r}
+rztp_shifted <- function(n, lambda) {
+  out <- numeric(0)
+  while (length(out) < n) {
+    y <- rpois(n, lambda) + 1
+    out <- c(out, y[runif(n) <= 1 / y])
+  }
+  out[seq_len(n)]
+}
+set.seed(1)
+draws <- rztp_shifted(1e5, 0.5)
+round(rbind(simulated = tabulate(draws, 5) / 1e5, exact = dztp(1:5, 0.5)), 4)
+```
+
+## What the package does
+
+The C++ code behind `rdts()` and `rztp()` uses shifted Poisson rejection for
+$\lambda < 1$ and rejects zeros otherwise. All the methods here are exact. With
+this choice the acceptance probability is never below $1 - e^{-1} \approx 0.63$,
+so a draw takes at most 1.58 tries on average.
+
+# 5. Probabilities and zero truncation of DTS distributions
+
+The compound Poisson form gives $P(X = 0) = e^{-\eta\ell}$ and a recursion for
+the other probabilities, which `ddts()` uses.
+
+With `zt = TRUE`, the functions describe $X$ given $X > 0$. Every $K_i$ is at
+least 1, so $X = 0$ exactly when $N = 0$. Two things follow:
+
+- the positive probabilities are divided by $1 - e^{-\eta\ell}$;
+- to simulate, `rdts()` draws $N$ from $\mathrm{Pois}_+(\eta\ell)$ instead of
+  $\mathrm{Pois}(\eta\ell)$.
+
+So `zt = TRUE` uses the zero-truncated Poisson twice: for the number of jumps
+and for the jumps themselves.
+
+# 6. Example: simulation against exact probabilities
+
+```{r}
+set.seed(1)
+n <- 1e5
+x <- rdts(n, alpha = 0.5, eta = 1, tp = 1, tf = "poisson-tweedie", zt = TRUE)
+exact <- ddts(1:6, alpha = 0.5, eta = 1, tp = 1, tf = "poisson-tweedie", zt = TRUE)
+round(rbind(simulated = tabulate(x, 6) / n, exact = exact), 4)
+```
+
+Without zero truncation, the distribution is overdispersed, although its jumps
+are built from underdispersed variables. Zero truncation can reverse this: with
+these parameters, the truncated sample has a variance slightly below its mean.
+
+```{r}
+set.seed(1)
+x_all <- rdts(n, alpha = 0.5, eta = 1, tp = 1, tf = "poisson-tweedie")
+round(rbind(untruncated = c(mean = mean(x_all), variance = var(x_all)),
+            truncated = c(mean(x), var(x))), 2)
+```
+
+# References
+
+- Grabchak, M. (2021). Discrete tempered stable distributions. *Methodology and
+  Computing in Applied Probability*, 24(3), 1877--1890.
+  [doi:10.1007/s11009-021-09904-3](https://doi.org/10.1007/s11009-021-09904-3)
+- Johnson, N. L., Kemp, A. W., and Kotz, S. (2005). *Univariate Discrete
+  Distributions*, 3rd edition. Wiley.
+- Saba, S. (2025). *Tempered stable distributions and high frequency financial
+  modeling*. PhD dissertation, University of North Carolina at Charlotte.

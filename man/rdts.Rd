@@ -33,6 +33,12 @@ A vector of observations from a discrete tempered stable distribution.
 \description{
 Simulation from a discrete tempered stable distribution.
 }
+\details{
+X is simulated as a sum of a Poisson number of jumps. Each jump is a
+  zero-truncated Poisson variable with a random parameter. With
+  \code{zt = TRUE}, the number of jumps is zero-truncated Poisson as well.
+  See \code{vignette("dts-theory", package = "DTS")} for the theory.
+}
 \examples{
 n <- 10
 rdts(n, 0.5, 1)

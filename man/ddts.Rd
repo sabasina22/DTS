@@ -31,6 +31,12 @@ A vector of probabilities.
 \description{
 The probability mass function of the discrete tempered stable distribution.
 }
+\details{
+Given T, X is Poisson with mean T, where T is positive tempered stable with
+  Levy density \eqn{\eta q(x) x^{-1-\alpha}}{eta q(x) x^(-1-alpha)}, x > 0.
+  With \code{zt = TRUE}, the distribution is that of X given X > 0.
+  See \code{vignette("dts-theory", package = "DTS")} for the theory.
+}
 \examples{
 x <- 0:10
 ddts(x, 0.5, 1)
